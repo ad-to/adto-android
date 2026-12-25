@@ -6,17 +6,17 @@
 
 The native Android SDK for [AdTo](https://adto.app), written in Kotlin.
 
-**Not ready to use.** Nothing is published. The public API is there and can be called, but the SDK
-registers no install and reports no link yet. If your app is written in Flutter or React
-Native, use [flutter_adto](https://github.com/ad-to/flutter_adto) or
+**Not ready to use.** Nothing is published. The public API is there and can be called, but the SDK does
+not read the store referrer of an install yet and reports no link. If your app is written in Flutter or
+React Native, use [flutter_adto](https://github.com/ad-to/flutter_adto) or
 [react-native-adto](https://github.com/ad-to/react-native-adto).
 
 ## What works now
 
 - The public API, `app.adto.Adto`, from Kotlin and from Java: every call can be made from any thread
   and is handled in order. In Java, a call that gives nothing back takes an `AdtoCompletion`, and the
-  others take an `AdtoCallback`. `Adto.diagnostics()` says why the SDK did not start. Installs
-  and calls that ask the server about a link do nothing yet: they answer with nothing, or fail with
+  others take an `AdtoCallback`. `Adto.diagnostics()` says why the SDK did not start. The calls that ask
+  the server about a link or an attribution do nothing yet: they answer with nothing, or fail with
   "This version cannot do that yet".
 - The links that open the app reach it, in the order they came: through `linkClicks`,
   `addLinkClickListener` and `getInitialLink`, and `handleUrl` for a link inside the app. A link that
@@ -28,10 +28,13 @@ Native, use [flutter_adto](https://github.com/ad-to/flutter_adto) or
   - `getInitialLink` and `handleUrl` answer once the app has shown its first screen. Do not wait for
     them before you show one.
 - Customers and events: `identify`, `logout`, `trackEvent`, `trackConversion`, `trackScreenView` and
-  `flush`. Events are stored on the phone and sent in batches, without an install id for now.
+  `flush`. Events are stored on the phone and sent in batches, with the id of the install once it is
+  registered.
 - The choice about collection. `setEnabled` saves it, in the same file as the Flutter SDK, and it holds
   at every later launch. `setEnabled(false)` stops what runs, deletes the stored events and
   forgets the customer.
+- The install is registered once, at the first screen. It is tried again when that fails, also after a
+  restart, and the app gets the answer through `Adto.addInstallListener` and `Adto.currentInstall`.
 - The app's settings are read from the server at the first screen and kept on the phone. Events that the
   Flutter SDK stored and did not send are sent.
 - What a request needs, inside the library: signing, one more try when the phone's clock is wrong, and

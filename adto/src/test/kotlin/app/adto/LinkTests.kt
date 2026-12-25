@@ -13,6 +13,8 @@ import app.adto.internal.toLinkResolution
 import app.adto.testing.FakeAppStarts
 import app.adto.testing.Fixtures
 import app.adto.testing.Harness
+import app.adto.testing.INSTALLS
+import app.adto.testing.PING
 import app.adto.testing.SmallLinkReports
 import app.adto.testing.listen
 import app.adto.testing.openWith
@@ -39,6 +41,9 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class LinkTests {
+    /** The registration and the ping go out at every first start. */
+    private val Harness.pathsBesideTheInstall get() = transport.paths.filter { it != "POST $INSTALLS" && it != "POST $PING" }
+
     private val h = SmallLinkReports.harness()
     private val clicks = h.listen()
     private val spring = "https://demo.adto.app/spring"
@@ -325,7 +330,7 @@ class LinkTests {
         assertEquals(listOf("spring"), heard())
         assertNull(clicks.single().linkResolution)
         assertEquals(3, h.transport.refused)
-        assertEquals(listOf("GET $settingsPath"), h.transport.paths)
+        assertEquals(listOf("GET $settingsPath"), h.pathsBesideTheInstall)
     }
 
     @Test
@@ -653,7 +658,7 @@ class LinkTests {
         assertEquals(listOf("spring"), clicks.slugs)
         assertEquals("spring", h.now { Adto.getInitialLink() }?.slug)
         assertEquals("summer", h.now { Adto.handleUrl(summer) }?.slug)
-        assertEquals(listOf("GET $settingsPath"), h.transport.paths)
+        assertEquals(listOf("GET $settingsPath"), h.pathsBesideTheInstall)
         assertEquals("the default answers", AdtoError.Type.UNKNOWN, (h.call { Adto.resolveLink("demo", "x") }.also { h.settle() }.error as AdtoError).type)
     }
 
@@ -682,7 +687,7 @@ class LinkTests {
         assertEquals(emptyList<String>(), heard())
         assertEquals(List(3) { "A link was ignored: it is no AdTo link of this app" }, h.log.debugged)
         assertEquals(emptyList<String>(), h.log.warnings)
-        assertEquals(listOf("GET $settingsPath"), h.transport.paths)
+        assertEquals(listOf("GET $settingsPath"), h.pathsBesideTheInstall)
     }
 
     @Test

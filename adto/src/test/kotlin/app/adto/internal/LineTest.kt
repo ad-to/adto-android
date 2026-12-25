@@ -148,7 +148,15 @@ class LineTest {
         assertEquals(AdtoError.Type.UNKNOWN, error.type)
         assertEquals("without the text of what was thrown", "Something went wrong inside the SDK: OutOfMemoryError", error.message)
         assertTrue(onLine(sdk) { it.enabled })
-        assertEquals(2, log.warnings.size)
+        onLine(sdk) { core -> core.jobs.launch { error("id 42") } }.let { runBlocking { it.join() } }
+        assertEquals(
+            "without it in the log too",
+            listOf(
+                "A step inside the SDK failed: IllegalStateException", "A step inside the SDK failed: OutOfMemoryError",
+                "Work inside the SDK failed: IllegalStateException",
+            ),
+            log.warnings.toList(),
+        )
     }
 
     @Test
@@ -172,6 +180,11 @@ class LineTest {
             })
             assertTrue(told.await(5, TimeUnit.SECONDS))
         }
+        assertEquals(
+            "without the text of what was thrown",
+            setOf("The SDK could not start its work: OutOfMemoryError", "A step inside the SDK failed: OutOfMemoryError"),
+            log.warnings.toSet(),
+        )
     }
 
     @Test

@@ -4,13 +4,12 @@ import app.adto.device.StateFile
 import app.adto.internal.IsoTime
 import app.adto.internal.LastOpen
 import app.adto.internal.LinkSource
-import app.adto.internal.Wiring
 import app.adto.internal.obj
 import app.adto.internal.string
 import app.adto.internal.time
 import app.adto.testing.Harness
-import app.adto.testing.SmallInstall
 import app.adto.testing.SmallLinks
+import app.adto.testing.installHarness
 import app.adto.testing.sentEvents
 import app.adto.testing.storedEvents
 import java.math.BigDecimal
@@ -31,7 +30,7 @@ import org.robolectric.annotation.Config
 class EventTests {
     private var h = newHarness()
 
-    private fun newHarness() = Harness(Wiring(install = ::SmallInstall, links = ::SmallLinks))
+    private fun newHarness() = installHarness(links = ::SmallLinks)
 
     private val events = "/api/v1/events"
     private val installs = "/api/v1/app-installs"

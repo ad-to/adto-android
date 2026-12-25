@@ -26,10 +26,7 @@ import app.adto.testing.Fixtures
 import app.adto.testing.FormatError
 import app.adto.testing.Harness
 import app.adto.testing.JsonObject
-import app.adto.testing.SmallInstall
 import app.adto.testing.SmallLinkReports
-import app.adto.testing.SmallTelemetry
-import app.adto.testing.WorkingSlots
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Test
@@ -50,15 +47,7 @@ class BehaviourCasesTest {
 
     /** What has to be built before a case can pass. A case that passes has to leave the list. */
     private val waiting = listOf(
-        "the registration of the install and the daily ping" to """
-            consent-no-choice consent-no-during-registration consent-no-during-backoff early-slow-settings install-once
-            install-offline-retry install-offline-foreground install-refused-keeps-waiting install-retry-after
-            install-400-next-launch install-app-closed install-given-up-after-14-days install-13-days-tried-again
-            ping-once-a-day ping-not-taken ping-server-day
-            consent-no-while-batch-waits early-events early-calls-same-turn install-lost-by-server
-            event-waits-for-the-install background-first-start background-start-then-closed background-start-installed
-        """,
-        "the registration of the install, and what the stores know about it" to """
+        "what the stores know about the install" to """
             consent-no-and-yes-during-referrer-read referrer-with-the-install referrer-click-beats-none
             referrer-sent-then-click referrer-five-later-reads referrer-late-first-one referrer-after-the-install
             referrer-claim-offline referrer-replayed-registration
@@ -66,19 +55,13 @@ class BehaviourCasesTest {
         "links and their reports" to """
             link-launch-delivered-twice link-waits-for-first-listener link-expires-after-60-seconds link-newest-waits
             link-delivered-in-order link-same-url-again link-slow-details link-parked-before-consent link-inside-the-app
-            link-read-by-the-app clock-refused-link consent-no-then-yes event-names-the-last-open
+            link-read-by-the-app clock-refused-link consent-no-then-yes event-names-the-last-open early-link
+            early-initial-link consent-config-off-then-yes
         """,
-        "links and their reports, and the registration of the install" to """
-            early-link early-initial-link link-does-not-hold-the-start consent-config-off-then-yes
+        "links and their reports, and what the stores know about the install" to """
+            link-does-not-hold-the-start
         """,
     ).flatMap { (needs, cases) -> ids(cases).map { it to needs } }.toMap()
-
-    /** Of those that wait: they pass with [WorkingSlots] in the place of what is not built. */
-    private val passWithTestSlots = ids(
-        """
-            early-slow-settings early-calls-same-turn event-waits-for-the-install
-        """,
-    )
 
     /** Of those that wait: they pass when the reports of a link are the smallest ones. */
     private val passWithTestReports = ids(
@@ -86,6 +69,7 @@ class BehaviourCasesTest {
             link-launch-delivered-twice link-waits-for-first-listener link-expires-after-60-seconds link-newest-waits
             link-delivered-in-order link-same-url-again link-slow-details link-parked-before-consent link-inside-the-app
             link-read-by-the-app clock-refused-link early-link early-initial-link consent-no-then-yes
+            event-names-the-last-open consent-config-off-then-yes
         """,
     )
 
@@ -116,16 +100,9 @@ class BehaviourCasesTest {
     }
 
     @Test
-    fun `cases about an early start pass with the smallest slots`() {
-        assertEquals("built by now: take them off", emptySet<String>(), passWithTestSlots.toSet() - waiting.keys)
-        val problems = file.cases.filter { it.id in passWithTestSlots }.mapNotNull { case -> run(case, WorkingSlots.wiring)?.let { "${case.id}: $it" } }
-        assertEquals("", problems.joinToString("\n"))
-    }
-
-    @Test
     fun `cases about links pass with the smallest reports`() {
         assertEquals("built by now: take them off", emptySet<String>(), passWithTestReports.toSet() - waiting.keys)
-        val wiring = Wiring(install = ::SmallInstall, links = { LinkPipeline(it, SmallLinkReports(it)) }, telemetry = ::SmallTelemetry)
+        val wiring = Wiring(links = { LinkPipeline(it, SmallLinkReports(it)) })
         val problems = file.cases.filter { it.id in passWithTestReports }.mapNotNull { case -> run(case, wiring)?.let { "${case.id}: $it" } }
         assertEquals("", problems.joinToString("\n"))
     }

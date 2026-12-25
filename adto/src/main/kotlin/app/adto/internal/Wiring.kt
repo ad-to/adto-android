@@ -5,7 +5,7 @@ package app.adto.internal
  * Core makes each of them once, on the line, when it first needs it.
  */
 internal class Wiring(
-    val install: (Core) -> InstallSlot = { NoInstall() },
+    val install: (Core) -> InstallSlot = { InstallRegistrar(it) },
     val claims: (Core) -> ClaimsSlot = { NoClaims() },
     val links: (Core) -> LinkSlot = { LinkPipeline(it) },
     val telemetry: (Core) -> TelemetrySlot = { Telemetry(it) },

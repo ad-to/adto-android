@@ -26,6 +26,8 @@ internal class ApiAnswer(
     val status: Int,
     /** Empty when the answer had none. */
     val body: Map<String, Any?>,
+    /** False: it names no request, as every answer of AdTo does. The sign-in page of a Wi-Fi network can answer with JSON too. */
+    val isFromAdto: Boolean,
 )
 
 /** Every request to AdTo: signed on the line, sent beside it. Called from jobs. */
@@ -107,11 +109,10 @@ internal class ApiClient(
             val nowMs = line.run { it.serverClock.nowMs() }
             throw apiError(answer, "${request.failure} (HTTP ${answer.status})", nowMs)
         }
-        Json.readObject(text)?.let { return ApiAnswer(answer.status, it) }
         val requestId = answer.headers["x-request-id"]
-            // The login page of a Wi-Fi network also answers with 200.
-            ?: throw AdtoError(AdtoError.Type.NETWORK, "${request.failure}: the answer is not from AdTo")
-        if (text.isBlank()) return ApiAnswer(answer.status, emptyMap())
+        Json.readObject(text)?.let { return ApiAnswer(answer.status, it, isFromAdto = requestId != null) }
+        if (requestId == null) throw notFromAdto(request)
+        if (text.isBlank()) return ApiAnswer(answer.status, emptyMap(), isFromAdto = true)
         throw AdtoError(
             AdtoError.Type.UNKNOWN,
             "${request.failure}: the answer could not be read",
@@ -125,6 +126,9 @@ internal class ApiClient(
         return AdtoError(AdtoError.Type.NETWORK, message, cause = e)
     }
 }
+
+/** For an answer from something between the phone and AdTo, such as the login page of a Wi-Fi network. */
+internal fun notFromAdto(request: ApiRequest) = AdtoError(AdtoError.Type.NETWORK, "${request.failure}: the answer is not from AdTo")
 
 /** What the server says in an answer with an error. [fallback] is the message when it says nothing. */
 internal fun apiError(answer: HttpResponse, fallback: String, nowMs: Long): AdtoError {
