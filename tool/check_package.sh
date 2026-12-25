@@ -27,7 +27,7 @@ problem() {
 # coroutines need too.
 expected="installreferrer runtime
 kotlin-stdlib compile
-kotlinx-coroutines-android runtime"
+kotlinx-coroutines-android compile"
 found="$(awk -F'[<>]' '
   /<dependency>/ { inside = 1 }
   inside && $2 == "artifactId" { name = $3 }

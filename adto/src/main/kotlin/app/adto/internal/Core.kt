@@ -1,0 +1,151 @@
+package app.adto.internal
+
+import app.adto.AdtoConfig
+import app.adto.AdtoDiagnostics
+import app.adto.AdtoError
+import app.adto.AdtoInstall
+import app.adto.AdtoLinkClick
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineExceptionHandler
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+
+/**
+ * All state of a started SDK. Touched on the line only: there are no locks, and
+ * none are needed. What waits runs in [jobs] and comes back through [line].
+ *
+ * Not complete yet: the choice of `setEnabled` lives in memory only, and
+ * nothing tells it about the app's screens.
+ */
+internal class Core(
+    val line: Line,
+    val config: AdtoConfig,
+    val parts: Parts,
+    private val audience: Audience,
+    private val startErrors: StartErrors,
+) {
+    val jobs = CoroutineScope(
+        SupervisorJob() + parts.jobDispatcher +
+            CoroutineExceptionHandler { _, e -> parts.log.warn("Work inside the SDK failed: $e") },
+    )
+    val scheduler: Scheduler = JobScheduler(jobs, line)
+
+    val install: InstallSlot by lazy(LazyThreadSafetyMode.NONE) { parts.wiring.install(this) }
+    val claims: ClaimsSlot by lazy(LazyThreadSafetyMode.NONE) { parts.wiring.claims(this) }
+    val links: LinkSlot by lazy(LazyThreadSafetyMode.NONE) { parts.wiring.links(this) }
+    val telemetry: TelemetrySlot by lazy(LazyThreadSafetyMode.NONE) { parts.wiring.telemetry(this) }
+    val reports: ReportsSlot by lazy(LazyThreadSafetyMode.NONE) { parts.wiring.reports(this) }
+
+    // --- consent ---
+
+    var enabled: Boolean = config.enabled
+        private set
+
+    /** Goes up at every opt-out. Work that began under an older one may not send. */
+    var generation: Int = 0
+        private set
+
+    private val permits = mutableSetOf<SendPermit>()
+
+    fun canSend(generation: Int): Boolean = enabled && generation == this.generation
+
+    /**
+     * Leave to send one request, for work that began under [generation]; null
+     * when it may not send any more. Ask for it in the same step that builds
+     * the request, and hand it to the transport.
+     */
+    fun permit(generation: Int): SendPermit? {
+        if (!canSend(generation)) return null
+        permits.removeAll { !it.isOpen }
+        return SendPermit().also { permits += it }
+    }
+
+    fun setEnabled(on: Boolean, reply: Reply<Unit>) {
+        if (on) {
+            val changed = !enabled
+            enabled = true
+            if (changed && screenShown) collectionOn(Cause.YES)
+        } else {
+            generation++
+            permits.forEach { it.revoke() }
+            permits.clear()
+            enabled = false
+            install.collectionOff()
+            links.collectionOff()
+            telemetry.collectionOff()
+        }
+        reply.success(Unit)
+    }
+
+    // --- the app's screens ---
+
+    /** Whether the user has seen the app in this process. Before that, the SDK registers and reports nothing. */
+    var screenShown: Boolean = false
+        private set
+
+    /** The first screen of the process. */
+    fun onScreenShown() {
+        if (screenShown) return
+        screenShown = true
+        links.linksReady()
+        if (enabled) collectionOn(Cause.SCREEN)
+    }
+
+    /** The app came back to the screen, after [onScreenShown]. */
+    fun onForeground() {
+        if (screenShown) install.foreground()
+    }
+
+    /** All in one step: an event batch looks for a running install try to wait for. */
+    private fun collectionOn(cause: Cause) {
+        install.collectionOn(cause)
+        links.collectionOn(cause)
+    }
+
+    // --- the install's verdict ---
+
+    /** A new verdict: kept for `currentInstall` and given to every listener. */
+    fun deliver(install: AdtoInstall) {
+        audience.currentInstall = install
+        audience.installs.tell(install)
+    }
+
+    /** A new listener first gets the current verdict, unless it already got one after it was added. */
+    fun installListenerAdded(listener: Listeners.Listener<AdtoInstall>) {
+        val current = audience.currentInstall ?: return
+        if (listener in audience.installs && !listener.heardAny) listener.tell(current)
+    }
+
+    /** From memory, also when collection is off. */
+    fun attribution(reply: Reply<AdtoInstall?>) {
+        val current = audience.currentInstall
+        if (current != null) reply.success(current) else reports.attribution(reply)
+    }
+
+    // --- for the slots ---
+
+    val linkListeners: Listeners<AdtoLinkClick> get() = audience.links
+
+    /** For `diagnostics()`. Printed too, also without debug logging. */
+    fun startError(text: String) = startErrors.add(text)
+
+    fun diagnostics(reply: Reply<AdtoDiagnostics>) = reports.diagnostics(startErrors.list, reply)
+
+    /** Runs [work] beside the line for one of the app's calls. Whatever it throws reaches [reply] as an [AdtoError]. */
+    fun <T> answer(reply: Reply<T>, work: suspend () -> T) {
+        jobs.launch {
+            try {
+                reply.success(work())
+            } catch (e: CancellationException) {
+                reply.failure(AdtoError(AdtoError.Type.UNKNOWN, "The call was stopped"))
+                throw e
+            } catch (e: Throwable) {
+                reply.failure(e.asAdtoError())
+            }
+        }
+    }
+}
+
+internal fun Throwable.asAdtoError(): AdtoError =
+    this as? AdtoError ?: AdtoError(AdtoError.Type.UNKNOWN, "Something went wrong inside the SDK: $this")

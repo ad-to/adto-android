@@ -167,9 +167,11 @@ dependencies {
 
     // All that an app gets with the SDK. Google's referrer library is a small
     // client of the Play Store: no Play services and no advertising id.
-    implementation(libs.coroutines.android)
+    // `api`: the public API has a Flow in it.
+    api(libs.coroutines.android)
     implementation(libs.install.referrer)
 
+    testImplementation(libs.asm.tree)
     testImplementation(libs.coroutines.test)
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)
