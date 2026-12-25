@@ -7,8 +7,9 @@ import kotlinx.coroutines.withTimeoutOrNull
 internal class EventSender(private val core: Core) {
     suspend fun send(batch: List<Map<String, Any?>>, generation: Int): BatchOutcome {
         // The first events should name the install. A registration that runs now gets some time for that, but one
-        // that never ends must not hold up all events.
-        val install = core.line.run { if (it.collecting && it.installId == null) it.install else null }
+        // that never ends must not hold up all events. Also when there is an id: until the look at the install's
+        // file is over, it may be that of the phone a backup came from.
+        val install = core.line.run { if (it.collecting) it.install else null }
         // Then its try may still be running, so there is nothing to try again.
         var installIsStuck = false
         if (install != null) {

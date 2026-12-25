@@ -545,6 +545,20 @@ class InstallRetryTests {
     }
 
     @Test
+    fun `an event that is ready before the time of the install is known does not name another phone's install`() {
+        restore()
+        // Longer than the start waits for the account's settings.
+        h.device.delays["appInfo"] = 2800
+        h.start()
+        h.starts.open()
+        h.advance(2700)
+        assertEquals("nobody knows yet", 0, h.transport.sentTo(EVENTS).size)
+        h.advance(2000)
+        assertEquals(h.onLine { it.installId }, h.transport.sentTo(EVENTS).single().json["install_id"])
+        assertNotEquals("other-phone", h.onLine { it.installId })
+    }
+
+    @Test
     fun `the id of another phone also goes when only the try itself learns the time of the install`() {
         restore()
         // The first look gave up its wait for this read.

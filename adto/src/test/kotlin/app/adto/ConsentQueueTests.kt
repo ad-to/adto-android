@@ -131,8 +131,8 @@ class ConsentQueueTests {
 
     @Test
     fun `a stuck read of the device id does not hold events up`() {
-        // A registration would wait for it too, and the events for that.
-        h.storage.put(StateFile.SDK_STATE, """{"install_id":"install-7"}""")
+        // A registration would wait for it too, and the events for that. So the install is registered already.
+        h.storage.put(StateFile.INSTALL, """{"v":2,"status":"tracked","install_attempt_id":"a","install_id":"install-7","created_at":"2026-12-01T00:00:00.000Z"}""")
         h.device.hold("deviceId")
         launch()
         Adto.trackEvent("x")
