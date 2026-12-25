@@ -40,6 +40,9 @@ internal interface InstallSlot {
 
     val registeredThisProcess: Boolean
 
+    /** Whether nobody will register this install any more: the server has it, or the tries are over. False until this process has looked. */
+    val isSettled: Boolean
+
     /** Starts a try to register the install, and the daily ping. */
     fun collectionOn(cause: Cause)
 

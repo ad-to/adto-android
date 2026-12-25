@@ -22,6 +22,7 @@ private fun <T> Reply<T>.notBuilt() = failure(AdtoError(AdtoError.Type.UNKNOWN, 
 internal open class NoInstall : InstallSlot {
     override val installId: String? = null
     override val registeredThisProcess: Boolean = false
+    override val isSettled: Boolean = false
     override fun collectionOn(cause: Cause) = Unit
     override fun collectionOff() = Unit
     override fun foreground() = Unit

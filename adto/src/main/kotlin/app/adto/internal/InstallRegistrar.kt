@@ -41,6 +41,8 @@ internal class InstallRegistrar(private val core: Core) : InstallSlot {
 
     override val installId: String? get() = saved.current?.installId
 
+    override val isSettled: Boolean get() = saved.isSettled
+
     // --- when a try starts ---
 
     override fun collectionOn(cause: Cause) {

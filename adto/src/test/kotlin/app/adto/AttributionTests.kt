@@ -204,7 +204,7 @@ class AttributionTests {
     @Test
     fun `a no while it waits answers at once, and saves nothing`() {
         for (place in listOf("deviceId", "send", "answer")) {
-            val h = later(id = false, screen = false)
+            val h = later(id = false, screen = place == "answer")
             val gate = when (place) {
                 "deviceId" -> null.also { h.device.hold(place) }
                 "send" -> h.transport.holdBeforeSend(path)
@@ -283,6 +283,27 @@ class AttributionTests {
         h.relaunch(withoutDeviceId)
         h.answer()
         assertEquals("from now on it is the id of the install", listOf("install_id=$answered"), h.asked)
+    }
+
+    @Test
+    fun `while the install waits to be registered the id of an earlier one is not kept`() {
+        val h = installHarness()
+        h.transport.answer(path, Fixtures.wire("attribution"))
+        h.transport.answer(INSTALLS, 503, "{}")
+        h.open()
+        h.advance(5_000)
+        assertEquals("the try has failed", "failed", h.savedInstall?.get("status"))
+        assertEquals("the app hears it all the same", answered, h.answer()?.installId)
+        assertEquals(listOf("device_id=$deviceId"), h.asked)
+        assertNull(h.savedId)
+        Adto.trackEvent("x")
+        Adto.flush(null)
+        h.settle()
+        assertEquals(listOf(false), h.transport.sentTo("/api/v1/events").map { "install_id" in it.json })
+
+        h.transport.answer(INSTALLS, Fixtures.wire("install-verdict-organic"))
+        h.advance(30_000)
+        assertEquals(INSTALL_ID, h.savedId)
     }
 
     @Test

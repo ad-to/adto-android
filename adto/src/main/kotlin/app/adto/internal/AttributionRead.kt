@@ -41,8 +41,11 @@ internal class AttributionRead(private val core: Core) {
         val install = answer.body.toInstall()
         return core.line.run {
             if (!it.canSend(generation)) return@run null
-            // When there was an id and it is gone, the server lost that install, and this answer is from before that.
-            if (installId == null && it.installId == null) install.installId?.ifEmpty { null }?.let(it.state::setInstallId)
+            // While this install is still to be registered, the server can only speak of an earlier one on this phone.
+            // And when there was an id and it is gone, it lost that install, and this answer is from before that.
+            if (it.install.isSettled && installId == null && it.installId == null) {
+                install.installId?.ifEmpty { null }?.let(it.state::setInstallId)
+            }
             install
         }
     }
