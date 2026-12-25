@@ -1,0 +1,28 @@
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+indent_style = space
+indent_size = 2
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+[*.bat]
+end_of_line = crlf
+
+[*.{kt,kts}]
+indent_size = 4
+max_line_length = 120
+ktlint_code_style = ktlint_official
+
+[*.{xml,pro}]
+indent_size = 4
+
+# Copies from flutter_adto (tool/sync_shared.sh): an editor must not touch a byte.
+[{adto/src/**/app/adto/core/*.kt,adto/src/test/resources/fixtures/**,adto/consumer-rules.pro,tool/check_r8_keeps.sh}]
+charset = unset
+end_of_line = unset
+insert_final_newline = unset
+trim_trailing_whitespace = unset
+max_line_length = off

@@ -1,0 +1,78 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+# Actions are pinned by commit; the comment names the release. CONTRIBUTING.md
+# has the same commands for your own machine.
+jobs:
+  build:
+    name: Build, unit tests, lint, API check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The wrapper's jar runs before anything else does: only Gradle's own.
+      - uses: gradle/actions/wrapper-validation@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: gradle
+      - run: ./gradlew :adto:check --console=plain
+      # What an app would get: dependencies, manifest, R8 rules, Java level.
+      - run: ./gradlew :adto:publishReleasePublicationToBuildFolderRepository --console=plain
+      - run: tool/check_package.sh
+
+  shared:
+    name: Shared files match flutter_adto
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: source
+        run: echo "commit=$(cat tool/flutter_adto.commit)" >> "$GITHUB_OUTPUT"
+      # flutter_adto is public, so this needs no token and works for a pull
+      # request from a fork too. Never skip it: when the originals cannot be
+      # read, nothing was compared and the job has to fail.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ad-to/flutter_adto
+          ref: ${{ steps.source.outputs.commit }}
+          path: flutter_adto
+          persist-credentials: false
+      - run: tool/sync_shared.sh --check
+        env:
+          FLUTTER_ADTO_REPO: flutter_adto
+
+  r8:
+    name: Release build (R8 keeps the store referrer classes)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: gradle/actions/wrapper-validation@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: gradle
+      # With and without the Samsung and Xiaomi libraries.
+      - run: ./gradlew :r8-check:assembleRelease --console=plain
+      - run: tool/check_r8.sh

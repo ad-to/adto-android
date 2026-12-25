@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Only for the files copied from flutter_adto, which must not be changed here.
+     Everything else in the module has to pass every check. -->
+<lint>
+    <!-- Wants androidx.annotation, which the SDK does not use, in the place of
+         the platform's own TargetApi. Both callbacks only exist from that API. -->
+    <issue id="UseRequiresApi">
+        <ignore path="src/main/kotlin/app/adto/core/InstallReferrers.kt" />
+    </issue>
+    <!-- ANDROID_ID. Reading it is what the function is for. -->
+    <issue id="HardwareIds">
+        <ignore path="src/main/kotlin/app/adto/core/AdtoDevice.kt" />
+    </issue>
+</lint>

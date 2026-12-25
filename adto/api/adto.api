@@ -1,0 +1,21 @@
+public final class app/adto/core/AdtoDevice {
+	public static final field DEFAULT_REFERRER_TIMEOUT_MS J
+	public static final field INSTANCE Lapp/adto/core/AdtoDevice;
+	public static final field MAX_REFERRER_TIMEOUT_MS J
+	public static final field MIN_REFERRER_TIMEOUT_MS J
+	public final fun carrierInfo (Landroid/content/Context;)Ljava/util/Map;
+	public final fun deviceId (Landroid/content/Context;)Ljava/lang/String;
+	public final fun domainVerification (Landroid/content/Context;)Ljava/util/Map;
+	public final fun installReferrers (Landroid/content/Context;Ljava/util/concurrent/ExecutorService;Ljava/lang/Long;Ljava/util/List;)Ljava/util/Map;
+	public final fun launchInfo (Landroid/app/Activity;)Ljava/util/Map;
+	public final fun metaReferrer (Landroid/content/Context;Ljava/lang/String;)Ljava/util/Map;
+	public final fun noBackupDirectory (Landroid/content/Context;)Ljava/lang/String;
+	public final fun packageInstallInfo (Landroid/content/Context;)Ljava/util/Map;
+	public final fun webViewUserAgent (Landroid/content/Context;)Ljava/lang/String;
+}
+
+public final class app/adto/core/AdtoDevice$DaemonThreadFactory : java/util/concurrent/ThreadFactory {
+	public fun <init> ()V
+	public fun newThread (Ljava/lang/Runnable;)Ljava/lang/Thread;
+}
+
