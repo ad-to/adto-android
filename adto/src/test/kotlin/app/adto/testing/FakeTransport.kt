@@ -35,7 +35,8 @@ internal class FakeTransport(private val clock: Clock) : HttpTransport {
         override fun toString() = "$method $path"
     }
 
-    class Answer(val status: Int, val body: String, val headers: Map<String, String> = emptyMap())
+    /** One that is not [fromServer] comes from something in between, and names no request. */
+    class Answer(val status: Int, val body: String, val headers: Map<String, String> = emptyMap(), val fromServer: Boolean = true)
 
     /** Holds a request until [release]. */
     class Hold {
@@ -64,6 +65,9 @@ internal class FakeTransport(private val clock: Clock) : HttpTransport {
     /** Requests whose permit was revoked before they were sent. */
     var refused = 0
         private set
+
+    /** The permits of all requests that came here, sent or not. */
+    val permits = mutableListOf<SendPermit>()
 
     /** How far the server's clock is ahead of the phone's. Null: the answers have no `Date`. */
     var serverAheadMs: Long? = 0
@@ -100,8 +104,8 @@ internal class FakeTransport(private val clock: Clock) : HttpTransport {
     fun holdBeforeSend(path: String) = Hold().also { earlyHolds += path to it }
 
     override suspend fun send(request: HttpRequest, permit: SendPermit?): HttpResponse? {
-        val beganAt = clock.monoMs()
         val path = Sent(request, clock.wallMs()).path
+        permit?.let { permits += it }
         return withTimeoutOrNull(request.timeoutMs) {
             for ((pattern, hold) in earlyHolds.toList()) if (matches(pattern, path)) hold.pass()
             if (permit != null && !permit.begin()) {
@@ -114,9 +118,8 @@ internal class FakeTransport(private val clock: Clock) : HttpTransport {
             for ((pattern, hold) in holds.toList()) if (matches(pattern, path)) hold.pass()
             Result(response(sent, number))
         }.let {
-            if (it == null) {
-                throw TransportException(TransportFailure.TIMEOUT, "no answer after ${clock.monoMs() - beganAt} ms from ${request.url}")
-            }
+            if (permit?.isRevoked == true) return null
+            it ?: throw TransportException(TransportFailure.TIMEOUT)
             it.response
         }
     }
@@ -126,11 +129,11 @@ internal class FakeTransport(private val clock: Clock) : HttpTransport {
     private fun response(sent: Sent, number: Int): HttpResponse {
         val asked = answer?.invoke(sent)
         val failure = failures.lastOrNull { matches(it.first, sent.path) }?.second
-        if (asked == null && failure != null) throw TransportException(failure, "$failure at ${sent.request.url}")
+        if (asked == null && failure != null) throw TransportException(failure)
         val answer = asked ?: answers.lastOrNull { matches(it.first, sent.path) }?.second ?: Answer(200, """{"ok":true}""")
         val own = buildMap {
             put("content-type", "application/json")
-            put("x-request-id", "r-$number")
+            if (answer.fromServer) put("x-request-id", "r-$number")
             serverAheadMs?.let { put("date", httpDate(clock.wallMs() + it)) }
         }
         return HttpResponse(answer.status, own + answer.headers, answer.body.toByteArray())

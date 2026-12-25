@@ -24,10 +24,19 @@ internal class HttpResponse(
     val body: ByteArray,
 )
 
-internal enum class TransportFailure { TIMEOUT, DNS, TLS, CONNECTION }
+internal enum class TransportFailure(val text: String) {
+    TIMEOUT("no answer in time"),
+    DNS("the server's address was not found"),
+    TLS("no secure connection"),
+    CONNECTION("no connection, or it broke"),
+}
 
-/** The request got no answer. [text] can name the URL and the ids in it: [transportErrorText] takes them out. */
-internal class TransportException(val kind: TransportFailure, val text: String) : Exception(text)
+/**
+ * The request got no answer. Crash reporters send the causes of an error too,
+ * so this has our own text only: the system's can name the phone's address, or
+ * the URL and the ids in it.
+ */
+internal class TransportException(val kind: TransportFailure) : Exception(kind.text)
 
 /**
  * Leave to send one request of the SDK's own. An opt-out revokes every permit;
@@ -40,6 +49,9 @@ internal class SendPermit {
     private val state = AtomicReference(State.OPEN)
 
     val isOpen: Boolean get() = state.get() == State.OPEN
+
+    /** Nothing was sent with it, and nothing will be. */
+    val isRevoked: Boolean get() = state.get() == State.REVOKED
 
     /** False: the permit was revoked (or already used). Do not send. */
     fun begin(): Boolean = state.compareAndSet(State.OPEN, State.BEGUN)

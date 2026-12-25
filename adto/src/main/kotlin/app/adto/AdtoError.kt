@@ -4,11 +4,11 @@ package app.adto
 public class AdtoError internal constructor(
     public val type: Type,
     override val message: String,
-    /** The HTTP status, for [Type.API]. */
+    /** The HTTP status, for [Type.API], and when AdTo's answer could not be read. */
     public val statusCode: Int? = null,
     /** The server's name for the reason, such as `rate_limited`, for [Type.API]. */
     public val code: String? = null,
-    /** The server's id of the request, for [Type.API]. Quote it when you report a problem. */
+    /** The server's id of the request, when it answered. Quote it when you report a problem. */
     public val requestId: String? = null,
     /** Every field of the server's error, and `retry_after_ms` when it asked for a pause. */
     public val details: Map<String, Any?>? = null,

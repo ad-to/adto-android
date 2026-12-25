@@ -18,6 +18,8 @@ internal class Parts(
     val device: Device,
     val clock: Clock,
     val log: Logger,
+    val storage: Storage,
+    val transport: HttpTransport,
     /** Runs one task at a time, in order. */
     val lineDispatcher: CoroutineDispatcher,
     /** Where jobs run, and where the app's own coroutines are resumed. */
@@ -25,14 +27,19 @@ internal class Parts(
     val wiring: Wiring = Wiring(),
 )
 
-/** The parts of a real app. Reads and writes nothing yet. */
-internal fun androidParts(context: Context, config: AdtoConfig): Parts = Parts(
-    device = AndroidDevice(context),
-    clock = AndroidClock,
-    log = AndroidLogger(config.debugLogging),
-    lineDispatcher = DispatcherLine.thread(),
-    jobDispatcher = Dispatchers.IO,
-)
+/** The parts of a real app. */
+internal fun androidParts(context: Context, config: AdtoConfig): Parts {
+    val device = AndroidDevice(context)
+    return Parts(
+        device = device,
+        clock = AndroidClock,
+        log = AndroidLogger(config.debugLogging),
+        storage = FileStorage(device::stateFolder),
+        transport = UrlConnectionTransport(),
+        lineDispatcher = DispatcherLine.thread(),
+        jobDispatcher = Dispatchers.IO,
+    )
+}
 
 internal object AndroidClock : Clock {
     override fun wallMs(): Long = System.currentTimeMillis()

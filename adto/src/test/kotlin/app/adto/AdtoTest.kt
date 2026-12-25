@@ -82,6 +82,25 @@ class AdtoTest {
     }
 
     @Test
+    fun `an address without TLS does not start, except on the developer's own computer`() {
+        val refused = listOf(
+            "http://api.adto.app", " HTTP://x.example.com/a", "http://localhost.example.com", "http://127.0.0.1@example.com", "http://192.168.1.2",
+            // Not an address at all, or not of the web.
+            "api.example.com", "localhost:8787", "//api.example.com", "http:/api.example.com", "http:api.example.com", "htp://api.example.com", "ftp://localhost",
+        )
+        for (url in refused) {
+            h.relaunch(Harness.config().baseUrl(url).build())
+            assertFalse(url, h.now { Adto.isEnabled() })
+            val error = h.now { Adto.diagnostics() }.startErrors.single()
+            assertEquals("The base URL has to begin with https://, except for a server on your own computer. AdTo did not start.", error)
+        }
+        for (url in listOf("http://localhost:8787", "http://127.0.0.1:8787/", "http://[::1]:8787", "http://10.0.2.2:8787", "https://x.example.com", "HTTPS://x.example.com", null)) {
+            h.relaunch(Harness.config().baseUrl(url).build())
+            assertTrue("$url", h.now { Adto.isEnabled() })
+        }
+    }
+
+    @Test
     fun `a second start changes nothing and is reported`() {
         h.start()
         h.start(Harness.config().enabled(false).build())
@@ -151,6 +170,7 @@ class AdtoTest {
         Adto.setEnabled(true, null)
         h.settle()
         assertEquals("no screen yet", emptyList<String>(), slots.calls)
+        assertEquals(emptyList<String>(), h.transport.paths)
 
         h.starts.open()
         h.settle()

@@ -1,6 +1,7 @@
 package app.adto.internal
 
 import app.adto.Adto
+import app.adto.AdtoCallback
 import app.adto.AdtoCompletion
 import app.adto.AdtoError
 import app.adto.AdtoInstall
@@ -9,6 +10,8 @@ import app.adto.AdtoUser
 import app.adto.testing.FakeClock
 import app.adto.testing.FakeDevice
 import app.adto.testing.FakeLogger
+import app.adto.testing.FakeStorage
+import app.adto.testing.FakeTransport
 import app.adto.testing.Harness
 import app.adto.testing.RecordingSlots
 import java.util.Date
@@ -18,6 +21,7 @@ import java.util.concurrent.CopyOnWriteArraySet
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.CyclicBarrier
 import java.util.concurrent.Executor
+import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 import kotlin.coroutines.CoroutineContext
@@ -54,9 +58,11 @@ class LineTest {
         wiring: Wiring = Wiring(),
         line: CoroutineDispatcher = DispatcherLine.thread(),
         jobs: CoroutineDispatcher = Dispatchers.IO,
+        main: Executor = Executor { it.run() },
     ): Sdk {
-        val sdk = Sdk(Executor { it.run() }, log) { _, _ ->
-            Parts(FakeDevice(), FakeClock(TestCoroutineScheduler()), log, line, jobs, wiring)
+        val sdk = Sdk(main, log) { _, _ ->
+            val clock = FakeClock(TestCoroutineScheduler())
+            Parts(FakeDevice(), clock, log, FakeStorage(), FakeTransport(clock), line, jobs, wiring)
         }
         Adto.sdk = sdk
         Adto.initialize(RuntimeEnvironment.getApplication(), Harness.config().build())
@@ -137,8 +143,10 @@ class LineTest {
     fun `a command that throws ends neither the line nor the wait for its answer`() {
         val sdk = start()
         sdk.post { error("broken") }
-        val failed = runBlocking { runCatching { sdk.ask<Unit> { _, _ -> throw OutOfMemoryError("full") } } }
-        assertEquals(AdtoError.Type.UNKNOWN, (failed.exceptionOrNull() as AdtoError).type)
+        val failed = runBlocking { withTimeout(5000) { runCatching { sdk.ask<Unit> { _, _ -> throw OutOfMemoryError("id 42") } } } }
+        val error = failed.exceptionOrNull() as AdtoError
+        assertEquals(AdtoError.Type.UNKNOWN, error.type)
+        assertEquals("without the text of what was thrown", "Something went wrong inside the SDK: OutOfMemoryError", error.message)
         assertTrue(onLine(sdk) { it.enabled })
         assertEquals(2, log.warnings.size)
     }
@@ -193,6 +201,37 @@ class LineTest {
         assertEquals((0 until 200).map { "$it" }, heard.filter { "link" !in it })
         assertEquals((0 until 200).map { "link $it" }, heard.filter { "link" in it })
         assertFalse("the app's code was on the line", line in threads)
+    }
+
+    @Test
+    fun `listeners and callbacks are called on the main thread`() {
+        val main = Executors.newSingleThreadExecutor()
+        val mainThread = main.submit<Thread> { Thread.currentThread() }.get()
+        val sdk = start(main = main)
+        val threads = CopyOnWriteArrayList<Pair<String, Thread>>()
+        val done = CountDownLatch(4)
+        fun heard(what: String) {
+            threads += what to Thread.currentThread()
+            done.countDown()
+        }
+        Adto.addInstallListener { heard("install") }
+        Adto.addLinkClickListener { heard("link") }
+        sdk.post {
+            it.deliver(AdtoInstall(matched = false, type = "organic"))
+            it.linkListeners.tell(AdtoLinkClick("https://demo.adto.app/x", "x", "demo", Date(0)))
+        }
+        Adto.setEnabled(false, object : AdtoCompletion {
+            override fun onComplete() = heard("completion")
+            override fun onError(error: AdtoError) = Unit
+        })
+        Adto.isEnabled(object : AdtoCallback<Any> {
+            override fun onSuccess(value: Any) = heard("callback")
+            override fun onError(error: AdtoError) = Unit
+        })
+        assertTrue(done.await(5, TimeUnit.SECONDS))
+        main.shutdown()
+        assertEquals(listOf("callback", "completion", "install", "link"), threads.map { it.first }.sorted())
+        assertEquals(listOf(mainThread), threads.map { it.second }.distinct())
     }
 
     @Test
