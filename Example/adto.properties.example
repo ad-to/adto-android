@@ -1,0 +1,19 @@
+# Copy to adto.properties, which git ignores, and fill in.
+
+# An SDK key from the dashboard (adto_pub_…). Never the account key.
+key=
+
+# The host of your links, without https://
+linkHost=yourname.example.com
+
+# test or live: which environment the key belongs to.
+environment=test
+
+# As in the dashboard, under your app. These are the defaults.
+#package=app.adto.sdktest
+#scheme=adtosdktest
+
+# The key that signs the app. Default: the debug key of this computer.
+#keystore=/path/to/debug.keystore
+#keystorePassword=android
+#keyAlias=androiddebugkey

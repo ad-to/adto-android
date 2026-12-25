@@ -30,3 +30,6 @@ rootProject.name = "adto-android"
 
 include(":adto")
 include(":r8-check")
+// The sample app. Not published, and not part of the library's checks.
+include(":example")
+project(":example").projectDir = file("Example")
