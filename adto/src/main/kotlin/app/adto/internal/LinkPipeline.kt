@@ -322,13 +322,15 @@ internal class LinkPipeline(
         val click = link?.click
         while (true) {
             val reply = launchQuestions.removeFirstOrNull() ?: return
-            if (link != null && click != null) {
-                readByApp = click
-                if (held?.click === click) held = null
-                passArrival(link.number)
-            }
-            reply.success(click)
+            reply.success(click) { if (link != null && click != null) core.line.post { launchWasRead(link, click) } }
         }
+    }
+
+    /** A caller that was cancelled does not have the link: then it stays for a listener. */
+    private fun launchWasRead(link: ArrivedLink, click: AdtoLinkClick) {
+        readByApp = click
+        if (held?.click === click) held = null
+        passArrival(link.number)
     }
 
     companion object {

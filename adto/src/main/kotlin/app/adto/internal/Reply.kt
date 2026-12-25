@@ -15,23 +15,29 @@ import kotlinx.coroutines.CoroutineDispatcher
 internal abstract class Reply<T> {
     private val answered = AtomicBoolean()
 
-    fun success(value: T) {
-        if (answered.compareAndSet(false, true)) deliver(value, null)
+    /**
+     * [taken] is called once the app really has [value], and never when its
+     * caller was cancelled before: on the caller's thread, before any code of
+     * the app that comes after the call.
+     */
+    fun success(value: T, taken: () -> Unit = {}) {
+        if (answered.compareAndSet(false, true)) deliver(value, null, taken)
     }
 
     fun failure(error: AdtoError) {
-        if (answered.compareAndSet(false, true)) deliver(null, error)
+        if (answered.compareAndSet(false, true)) deliver(null, error) { }
     }
 
     /** [value] counts when [error] is null. */
-    protected abstract fun deliver(value: T?, error: AdtoError?)
+    protected abstract fun deliver(value: T?, error: AdtoError?, taken: () -> Unit)
 }
 
 /** Tells a callback, on the app's main thread. */
 internal class CallbackReply<T>(private val main: Executor, private val callback: AdtoCallback<T>?) : Reply<T>() {
-    override fun deliver(value: T?, error: AdtoError?) {
+    override fun deliver(value: T?, error: AdtoError?, taken: () -> Unit) {
         if (callback == null) return
         main.execute {
+            taken()
             @Suppress("UNCHECKED_CAST")
             if (error == null) callback.onSuccess(value as T) else callback.onError(error)
         }
@@ -44,14 +50,17 @@ internal class CallbackReply<T>(private val main: Executor, private val callback
  * the line.
  */
 internal class WaitingReply<T>(private val dispatcher: CoroutineDispatcher) : Reply<T>() {
-    private val answer = CompletableDeferred<T>()
+    private class Taken<T>(val value: T, val tell: () -> Unit)
 
-    suspend fun await(): T = answer.await()
+    private val answer = CompletableDeferred<Taken<T>>()
 
-    override fun deliver(value: T?, error: AdtoError?) {
+    /** A caller that is cancelled does not get past the wait, also when the answer is there already. */
+    suspend fun await(): T = answer.await().also { it.tell() }.value
+
+    override fun deliver(value: T?, error: AdtoError?, taken: () -> Unit) {
         dispatcher.dispatch(EmptyCoroutineContext) {
             @Suppress("UNCHECKED_CAST")
-            if (error == null) answer.complete(value as T) else answer.completeExceptionally(error)
+            if (error == null) answer.complete(Taken(value as T, taken)) else answer.completeExceptionally(error)
         }
     }
 }

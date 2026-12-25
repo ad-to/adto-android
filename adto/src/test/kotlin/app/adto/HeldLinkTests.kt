@@ -1,6 +1,7 @@
 package app.adto
 
 import android.content.Intent
+import app.adto.internal.Reply
 import app.adto.testing.FakeAppStarts
 import app.adto.testing.Harness
 import app.adto.testing.SmallLinkReports
@@ -9,6 +10,7 @@ import app.adto.testing.openWith
 import app.adto.testing.reported
 import app.adto.testing.slugs
 import app.adto.testing.tap
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotSame
@@ -284,6 +286,56 @@ class HeldLinkTests {
         assertEquals("spring", initial?.slug)
         assertEquals(emptyList<String>(), heard().slugs)
         assertSame(initial, h.now { Adto.getInitialLink() })
+    }
+
+    @Test
+    fun `a cancelled getInitialLink leaves the link for a listener`() {
+        val resolve = h.transport.hold("/api/v1/resolve/*")
+        open()
+        val initial = h.call { Adto.getInitialLink() }
+        h.settle()
+        initial.cancel()
+        resolve.release()
+        h.settle()
+        assertTrue("${initial.error}", initial.error is CancellationException)
+        assertEquals(listOf("spring"), heard().slugs)
+    }
+
+    @Test
+    fun `a getInitialLink that is cancelled while the answer is on its way leaves the link too`() {
+        open()
+        lateinit var initial: Harness.Call<AdtoLinkClick?>
+        initial = h.call {
+            // The line answers first. Then the caller's thread is still busy when the cancel comes.
+            h.sdk.post { it.links.initialLink(cancelling { initial.cancel() }) }
+            Adto.getInitialLink()
+        }
+        h.settle()
+        assertTrue("${initial.error}", initial.error is CancellationException)
+        assertEquals(listOf("spring"), heard().slugs)
+    }
+
+    /** Answers nobody. [then] runs with the answer. */
+    private fun cancelling(then: () -> Unit) = object : Reply<AdtoLinkClick?>() {
+        override fun deliver(value: AdtoLinkClick?, error: AdtoError?, taken: () -> Unit) = then()
+    }
+
+    @Test
+    fun `a callback has the link before it can add a listener`() {
+        open()
+        val clicks = mutableListOf<AdtoLinkClick>()
+        val read = mutableListOf<String?>()
+        Adto.getInitialLink(object : AdtoCallback<AdtoLinkClick?> {
+            override fun onSuccess(value: AdtoLinkClick?) {
+                read += value?.slug
+                Adto.addLinkClickListener { clicks += it }
+            }
+
+            override fun onError(error: AdtoError) = throw error
+        })
+        h.settle()
+        assertEquals(listOf("spring"), read)
+        assertEquals(emptyList<String>(), clicks.slugs)
     }
 
     @Test
