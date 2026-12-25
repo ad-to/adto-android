@@ -9,12 +9,12 @@ import app.adto.AdtoLinkResolution
 internal class LinkApi(private val core: Core) {
     fun createLink(link: AdtoLinkRequest, reply: Reply<AdtoLink>) = core.answer(reply) {
         val failure = "Failed to create link"
-        val body = linkBody(link) ?: throw AdtoError(AdtoError.Type.CONFIGURATION, "$failure: its data is too large or nested too deep")
+        val body = linkBody(link, thisApp()) ?: throw AdtoError(AdtoError.Type.CONFIGURATION, "$failure: its data is too large or nested too deep")
         ask(ApiRequest("POST", "/api/v1/links", failure, accept = setOf(201), body = { body })).toLink()
     }
 
     fun createReferralLink(customerId: String, campaign: String?, reply: Reply<AdtoLink>) = core.answer(reply) {
-        val body = mapOf("customer_id" to customerId, "campaign" to campaign).filterValues { it != null }
+        val body = mapOf("customer_id" to customerId, "campaign" to campaign).filterValues { it != null } + thisApp()
         // 200: the customer had this link already.
         ask(ApiRequest("POST", "/api/v1/referral-links", "Failed to create the referral link", accept = setOf(200, 201), body = { body })).toLink()
     }
@@ -22,11 +22,20 @@ internal class LinkApi(private val core: Core) {
     fun resolveLink(username: String, slug: String, reply: Reply<AdtoLinkResolution>) =
         core.answer(reply) { ask(resolveRequest(LinkName(username, slug))).toLinkResolution() }
 
+    /**
+     * The server gives the new link to this app. Without it, an account with several apps gets the link for its oldest
+     * one. An `app_id` in the request wins. Empty when the phone does not say in time: the call does not wait for it.
+     */
+    private suspend fun thisApp(): Map<String, Any?> {
+        val app = read(READ_WAIT_MS) { core.deviceValues.appInfo() } ?: return emptyMap()
+        return mapOf("package_name" to app.packageName, "platform" to "android")
+    }
+
     private suspend fun ask(request: ApiRequest): Map<String, Any?> = core.api.ask(request).fromAdto(request).body
 }
 
 /** Null when it is too large: a link never loses a part of its data for that. */
-private fun linkBody(link: AdtoLinkRequest): Map<String, Any?>? {
+private fun linkBody(link: AdtoLinkRequest, thisApp: Map<String, Any?>): Map<String, Any?>? {
     if (link.isTooLarge) return null
     return linkedMapOf(
         "slug" to link.slug,
@@ -45,7 +54,7 @@ private fun linkBody(link: AdtoLinkRequest): Map<String, Any?>? {
         "campaign" to link.campaign,
         "adgroup" to link.adgroup,
         "creative" to link.creative,
-    ).filterValues { it != null }.takeIf { Json.write(it).toByteArray().size <= MAX_LINK_BYTES }
+    ).filterValues { it != null }.plus(thisApp).takeIf { Json.write(it).toByteArray().size <= MAX_LINK_BYTES }
 }
 
 /** Anyone may ask where a link leads, so it carries nothing that says who does. */

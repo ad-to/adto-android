@@ -26,6 +26,8 @@ class LinkApiTests {
     private val referrals = "/api/v1/referral-links"
     private val resolve = "/api/v1/resolve/demo/spring"
 
+    private val thisApp = """"package_name":"com.example.app","platform":"android""""
+
     private fun request(slug: String = "spring") = AdtoLinkRequest.Builder(slug)
 
     /** A server that does what it is asked, and an SDK that has not started. */
@@ -79,6 +81,7 @@ class LinkApiTests {
                 "fallback_url" to "https://example.com/web",
                 "og_title" to "Title", "og_description" to "Text", "og_image_url" to "https://example.com/i.png",
                 "label" to "l", "campaign" to "c", "adgroup" to "a", "creative" to "v",
+                "package_name" to "com.example.app", "platform" to "android",
             ),
             sent.json,
         )
@@ -91,7 +94,7 @@ class LinkApiTests {
         val h = started()
         h.now { Adto.createLink(request().build()) }
         h.now { Adto.createLink(request("summer").metadata(emptyMap()).label("").build()) }
-        assertEquals(listOf("""{"slug":"spring"}""", """{"slug":"summer","metadata":{},"label":""}"""), h.transport.sent.map { it.text })
+        assertEquals(listOf("""{"slug":"spring",$thisApp}""", """{"slug":"summer","metadata":{},"label":"",$thisApp}"""), h.transport.sent.map { it.text })
     }
 
     @Test
@@ -101,8 +104,27 @@ class LinkApiTests {
             h.transport.answer(referrals, status, Fixtures.wire("link"))
             assertEquals("spring", h.now { Adto.createReferralLink("alice", campaign) }.slug)
             assertEquals(listOf("POST $referrals"), h.transport.paths)
-            val body = if (campaign == null) mapOf("customer_id" to "alice") else mapOf("customer_id" to "alice", "campaign" to campaign)
-            assertEquals(body, h.transport.sent.single().json)
+            val body = mapOf("customer_id" to "alice", "package_name" to "com.example.app", "platform" to "android")
+            assertEquals(if (campaign == null) body else body + ("campaign" to campaign), h.transport.sent.single().json)
+        }
+    }
+
+    @Test
+    fun `a new link does not name the app when the phone does not say it in time`() {
+        val bodies = mapOf(links to mapOf("slug" to "spring"), referrals to mapOf("customer_id" to "alice"))
+        for ((path, call) in calls.filter { it.first in bodies }) for (breaks in listOf(false, true)) {
+            val h = harness()
+            if (breaks) h.device.failures["appInfo"] = SecurityException() else h.device.hold("appInfo")
+            h.start()
+            val running = h.call(call)
+            h.settle()
+            if (!breaks) {
+                h.advance(1499)
+                assertEquals(path, emptyList<String>(), h.transport.paths)
+                h.advance(1)
+            }
+            assertNotNull(running.result)
+            assertEquals("$path $breaks", bodies[path], h.transport.sent.single().json)
         }
     }
 
@@ -257,7 +279,7 @@ class LinkApiTests {
     @Test
     fun `the limit is that of the whole request, to the last byte`() {
         val h = started()
-        val around = """{"slug":"spring","metadata":{"a":""}}""".length
+        val around = """{"slug":"spring","metadata":{"a":""},$thisApp}""".length
         fun of(text: String) = request().metadata(mapOf("a" to text)).build()
         h.now { Adto.createLink(of("x".repeat(MAX_LINK_BYTES - around))) }
         assertEquals(MAX_LINK_BYTES, h.transport.sent.single().text.length)
