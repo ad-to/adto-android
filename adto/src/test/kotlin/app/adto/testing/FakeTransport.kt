@@ -35,7 +35,8 @@ internal class FakeTransport(private val clock: Clock) : HttpTransport {
         override fun toString() = "$method $path"
     }
 
-    class Answer(val status: Int, val body: String, val headers: Map<String, String> = emptyMap())
+    /** One that is not [fromServer] comes from something in between, and names no request. */
+    class Answer(val status: Int, val body: String, val headers: Map<String, String> = emptyMap(), val fromServer: Boolean = true)
 
     /** Holds a request until [release]. */
     class Hold {
@@ -128,7 +129,7 @@ internal class FakeTransport(private val clock: Clock) : HttpTransport {
         val answer = asked ?: answers.lastOrNull { matches(it.first, sent.path) }?.second ?: Answer(200, """{"ok":true}""")
         val own = buildMap {
             put("content-type", "application/json")
-            put("x-request-id", "r-$number")
+            if (answer.fromServer) put("x-request-id", "r-$number")
             serverAheadMs?.let { put("date", httpDate(clock.wallMs() + it)) }
         }
         return HttpResponse(answer.status, own + answer.headers, answer.body.toByteArray())

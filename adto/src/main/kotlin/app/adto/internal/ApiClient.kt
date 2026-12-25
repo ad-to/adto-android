@@ -99,9 +99,16 @@ internal class ApiClient(private val line: Line, private val config: AdtoConfig,
             throw apiError(answer, "${request.failure} (HTTP ${answer.status})", nowMs)
         }
         if (text.isBlank()) return ApiAnswer(answer.status, emptyMap())
-        // The login page of a Wi-Fi network also answers with 200.
-        val body = Json.readObject(text) ?: throw AdtoError(AdtoError.Type.NETWORK, "${request.failure}: the answer is not from AdTo")
-        return ApiAnswer(answer.status, body)
+        Json.readObject(text)?.let { return ApiAnswer(answer.status, it) }
+        val requestId = answer.headers["x-request-id"]
+            // The login page of a Wi-Fi network also answers with 200.
+            ?: throw AdtoError(AdtoError.Type.NETWORK, "${request.failure}: the answer is not from AdTo")
+        throw AdtoError(
+            AdtoError.Type.UNKNOWN,
+            "${request.failure}: the answer could not be read",
+            statusCode = answer.status,
+            requestId = requestId,
+        )
     }
 
     private fun networkError(e: TransportException, request: ApiRequest): AdtoError {

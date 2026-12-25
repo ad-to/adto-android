@@ -108,12 +108,23 @@ class ApiClientTest {
     }
 
     @Test
-    fun `an answer that is no JSON is not from the server`() {
-        h.transport.answer(post.path, "<html>Welcome to our Wi-Fi</html>")
-        assertEquals(AdtoError.Type.NETWORK, errorOf { api.ask(post) }.type)
+    fun `an answer that is no JSON is an error, of the server or of something in between`() {
         // Java does not say when an answer is shorter than it should be.
-        h.transport.answer(post.path, """{"id":"1","slug":""")
-        assertEquals(AdtoError.Type.NETWORK, errorOf { api.ask(post) }.type)
+        for (text in listOf("<html>", """{"id":"1","slug":""", "[]")) {
+            h.transport.answer = { Answer(200, text) }
+            val unread = errorOf { api.ask(post) }
+            assertEquals(AdtoError.Type.UNKNOWN, unread.type)
+            assertEquals("Failed to create link: the answer could not be read", unread.message)
+            assertEquals(200, unread.statusCode)
+            assertEquals("r-${h.transport.sent.size}", unread.requestId)
+
+            h.transport.answer = { Answer(200, text, fromServer = false) }
+            val portal = errorOf { api.ask(post) }
+            assertEquals(AdtoError.Type.NETWORK, portal.type)
+            assertEquals("Failed to create link: the answer is not from AdTo", portal.message)
+            assertNull(portal.statusCode)
+        }
+        h.transport.answer = null
         h.transport.answer(post.path, "")
         assertEquals(emptyMap<String, Any?>(), h.now { api.ask(post) }.body)
     }
