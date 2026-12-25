@@ -67,6 +67,11 @@ folder, or its path in `FLUTTER_ADTO_REPO`.
 - **The event queue** (`EventQueue`) keeps each event as one line of text and changes no line it did not
   write. `EventSender` sends a batch. A file that cannot be read is left alone, and read again when the app
   comes to the screen.
+- **Links.** `LinkEntry` reads the intents, on the main thread and in place, and posts what it found.
+  `LinkPipeline` numbers each link as it arrives, before anything waits, and gives the links to the
+  listeners in that order. What it sends goes through `LinkReports`, which sends nothing yet; the tests
+  use `SmallLinkReports`. No report can keep a link from the app: they are not waited for, and the
+  look at what a link is ends after 4 seconds.
 - **Slots** (`Slots.kt`) are the parts that `Core` calls without knowing their code. `Wiring` says
   which code fills each one.
 - **Seams** (`Seams.kt` and `Device`) are the way to the network, the clock, the disk and the phone. No
