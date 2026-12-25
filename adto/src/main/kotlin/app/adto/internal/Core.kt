@@ -131,8 +131,9 @@ internal class Core(
         }
     }
 
-    /** The first screen of the process, told once. */
+    /** The first screen of the process. */
     fun onScreenShown() {
+        if (screenShown) return
         screenShown = true
         // Off: links still go to the app, and need nothing from the server.
         if (enabled) collectWithSettings(Cause.SCREEN) else letWaitingLinksThrough()

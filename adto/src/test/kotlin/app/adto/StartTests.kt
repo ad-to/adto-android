@@ -186,6 +186,15 @@ class StartTests {
     }
 
     @Test
+    fun `the first screen counts once, however often it is told`() {
+        h.start()
+        h.starts.open()
+        assertEquals(whole, calls())
+        h.sdk.post { it.onScreenShown() }
+        assertEquals(emptyList<String>(), calls())
+    }
+
+    @Test
     fun `a return is not told while collection is off`() {
         h.start()
         h.starts.open()
