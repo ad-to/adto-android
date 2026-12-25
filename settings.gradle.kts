@@ -29,3 +29,4 @@ dependencyResolutionManagement {
 rootProject.name = "adto-android"
 
 include(":adto")
+include(":r8-check")
