@@ -7,8 +7,8 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
-The first version will be 1.0.0-beta.1. Nothing is published yet, and the SDK was not tried on a real
-phone or against the live AdTo server.
+The first version will be 1.0.0-beta.1. Nothing is published yet. The SDK was tried on an emulator
+against the live AdTo server, and not on a real phone.
 
 ### Added
 

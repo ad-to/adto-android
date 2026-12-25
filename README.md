@@ -9,8 +9,8 @@ the user has to install the app first. It tells you which link brought each inst
 purchases and other events.
 
 > [!IMPORTANT]
-> **Not released yet.** The SDK was only tested on a computer. It was not tried on real phones or against the live
-> AdTo server. The API can still change. For Flutter and React Native apps use
+> **Not released yet.** The SDK was tried on an Android emulator against the live AdTo server, but not on real
+> phones or with an install from a store. The API can still change. For Flutter and React Native apps use
 > [flutter_adto](https://github.com/ad-to/flutter_adto) and
 > [react-native-adto](https://github.com/ad-to/react-native-adto).
 
