@@ -344,6 +344,42 @@ class EventQueueTest {
     }
 
     @Test
+    fun `a file that could not be read is read again when the user comes back`() {
+        h.storage.put(StateFile.EVENT_QUEUE, "{\"event_name\":\"old\"}\n")
+        h.storage.failReads += StateFile.EVENT_QUEUE
+        started()
+        h.starts.open()
+        h.starts.comeBack()
+        h.settle()
+        assertEquals("still not", emptyList<Any>(), batches)
+        assertTrue(h.log.debugged.any { it.startsWith("The stored events cannot be read") })
+        h.storage.failReads.clear()
+        h.starts.comeBack()
+        h.settle()
+        assertEquals(listOf(listOf("old")), batches)
+        queue { it.add(event("new")) }
+        assertEquals(listOf("new"), stored)
+    }
+
+    @Test
+    fun `a return does not open a queue that could not be deleted`() {
+        h.storage.put(StateFile.EVENT_QUEUE, "{\"event_name\":\"old\"}\n")
+        started()
+        h.starts.open()
+        h.settle()
+        batches.clear()
+        h.storage.put(StateFile.EVENT_QUEUE, "{\"event_name\":\"old\"}\n")
+        h.storage.failDeletes += StateFile.EVENT_QUEUE
+        queue { events -> assertThrows(java.io.IOException::class.java) { events.clear() } }
+        h.starts.comeBack()
+        h.settle()
+        queue { it.add(event("new")) }
+        flush()
+        assertEquals(emptyList<Any>(), batches)
+        assertEquals("nor is the file touched", listOf("old"), stored)
+    }
+
+    @Test
     fun `events that the disk does not take are sent all the same`() {
         started()
         h.storage.failWrites += StateFile.EVENT_QUEUE

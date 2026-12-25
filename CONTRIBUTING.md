@@ -65,7 +65,8 @@ folder, or its path in `FLUTTER_ADTO_REPO`.
   returned. It never cancels a job: put a sleep or a read of the phone into `core.untilOptOut`, which
   answers null when an opt-out ended it, and save how the job ended with `core.save`.
 - **The event queue** (`EventQueue`) keeps each event as one line of text and changes no line it did not
-  write. `EventSender` sends a batch.
+  write. `EventSender` sends a batch. A file that cannot be read is left alone, and read again when the app
+  comes to the screen.
 - **Slots** (`Slots.kt`) are the parts that `Core` calls without knowing their code. `Wiring` says
   which code fills each one.
 - **Seams** (`Seams.kt` and `Device`) are the way to the network, the clock, the disk and the phone. No

@@ -25,8 +25,16 @@ internal class EventQueue(private val core: Core) {
     /** Null until the file is read. */
     private var entries: MutableList<Entry>? = null
 
-    /** The file cannot be read. It is left alone, and new events are dropped: writing them would replace it. */
-    private var broken = false
+    private enum class Closed {
+        /** The file cannot be read. It is left alone: writing new events would replace it. */
+        UNREADABLE,
+
+        /** The file could not be deleted. Nobody may read it or add to it any more. */
+        NOT_CLEARED,
+    }
+
+    /** Set while new events are dropped, and none is sent. */
+    private var closed: Closed? = null
 
     private var started = false
     private var timer: Cancellable? = null
@@ -97,10 +105,16 @@ internal class EventQueue(private val core: Core) {
     /** Forgets every event, on the disk too, without reading it. Throws when the file may still be there. */
     fun clear() {
         entries = mutableListOf()
-        // A file that stays holds events nobody may add to.
-        broken = true
+        closed = Closed.NOT_CLEARED
         storage.delete(StateFile.EVENT_QUEUE)
-        broken = false
+        closed = null
+    }
+
+    /** The app is on the screen. A file that could not be read may be readable now. */
+    fun readAgain() {
+        if (closed != Closed.UNREADABLE) return
+        closed = null
+        flush()
     }
 
     /** Sends the oldest events. [done] is called on the line when that has ended; at once when there is nothing to do. */
@@ -156,16 +170,16 @@ internal class EventQueue(private val core: Core) {
         if (load()?.removeAll { it.atMs != null && it.atMs < oldest } == true) save()
     }
 
-    /** Null when the file is [broken]. */
+    /** Null while the queue is [closed]. */
     private fun load(): MutableList<Entry>? {
-        if (broken) return null
+        if (closed != null) return null
         entries?.let { return it }
         val text = when (val file = storage.read(StateFile.EVENT_QUEUE)) {
             is ReadResult.Found -> file.bytes.toString(Charsets.UTF_8).trimStart('\uFEFF')
             ReadResult.Missing -> ""
             ReadResult.Unreadable -> {
-                broken = true
-                log.debug { "The stored events cannot be read. Events are off until the next start." }
+                closed = Closed.UNREADABLE
+                log.debug { "The stored events cannot be read. Events are off until they can, which is tried when the user comes back." }
                 return null
             }
         }

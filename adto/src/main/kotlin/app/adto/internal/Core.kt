@@ -138,6 +138,7 @@ internal class Core(
         screenShown = true
         // The process may have started before the user unlocked the phone.
         consent.readAgain()
+        events.readAgain()
         // Off: links still go to the app, and need nothing from the server.
         if (enabled) collectWithSettings(Cause.SCREEN) else letWaitingLinksThrough()
     }
@@ -147,6 +148,7 @@ internal class Core(
         if (!screenShown) return
         if (collecting) install.foreground()
         if (consent.readAgain() && enabled) collectWithSettings(Cause.REREAD)
+        events.readAgain()
     }
 
     /** The app said yes. Before the first screen that changes nothing yet. */

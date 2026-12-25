@@ -77,6 +77,21 @@ class StartTests {
     }
 
     @Test
+    fun `the first screen reads events again that could not be read before it`() {
+        h.wiring = WorkingSlots.wiring
+        h.storage.put(StateFile.SDK_STATE, """{"install_id":"install-1"}""")
+        h.storage.put(StateFile.EVENT_QUEUE, stored)
+        h.storage.failReads += StateFile.EVENT_QUEUE
+        h.start()
+        h.settle()
+        assertEquals(emptyList<String>(), h.transport.paths)
+        h.storage.failReads.clear()
+        h.starts.open()
+        h.settle()
+        assertEquals(1, h.transport.sentTo("/api/v1/events").size)
+    }
+
+    @Test
     fun `an answer to events in the background starts no registration`() {
         for (answer in listOf("""{"action":"reregister"}""", "{}")) {
             val asked = mutableListOf<String>()
