@@ -12,12 +12,27 @@ import java.io.File
  * coroutine. A value that is absent, unreadable or of the wrong type is null
  * (or false, or an empty map): no install report may fail over one of them.
  *
+ * The plain functions answer at once. [stateFolder] looks at the disk, so call
+ * it on the SDK's line.
+ *
  * Every suspending read may be called on the main thread and never blocks it.
  * Some wait for another app, so put a timeout around one that must not hold
  * the caller up: it stops waiting at once, even when the read itself is stuck.
  */
 internal interface Device {
     val clipboard: Clipboard
+
+    /**
+     * Whether this is the app's main process. The SDK runs in no other: two of
+     * them would write the same files. True when Android does not say.
+     */
+    fun isMainProcess(): Boolean
+
+    /** The user's first language as `en_US` or `zh_Hans_CN`, in the codes of today (`he`, not `iw`). */
+    fun language(): String?
+
+    /** Such as `15`. */
+    fun osVersion(): String?
 
     /** `ANDROID_ID`: the same after a reinstall, different for each signing key and user. */
     suspend fun deviceId(): String?
@@ -48,7 +63,40 @@ internal interface Device {
      * Null when there is none. Never use another folder then: a saved opt-out
      * would not be found there, and "nothing saved" would turn collection on.
      */
-    suspend fun stateFolder(): File?
+    fun stateFolder(): File?
+
+    suspend fun hardware(): Hardware
+
+    /** Null without a SIM card. */
+    suspend fun carrier(): Carrier?
+
+    /** What this phone's browser view calls itself. */
+    suspend fun webViewUserAgent(): String?
+
+    /** What Facebook, Instagram or Facebook Lite knows about this install, for the app's own Facebook app id. */
+    suspend fun metaReferrer(fbAppId: String): MetaReferrer?
+
+    /** SHA-256 of the certificate the app is signed with: upper-case hex without colons. */
+    suspend fun signingCertificate(): String?
+
+    /**
+     * For each domain that the app's manifest claims, whether Android opens its
+     * links in the app: `verified`, `selected` (by the user) or `none`. Null
+     * below Android 12.
+     */
+    suspend fun domainVerification(): Map<String, String>?
+
+    /** The app's window, or the whole screen while there is none. */
+    suspend fun screen(): Screen?
+
+    suspend fun displaySettings(): DisplaySettings
+
+    /**
+     * Call on the main thread when an activity started. [language], [screen]
+     * and [displaySettings] ask the last one, because an app can change them
+     * for its own screens. It is not kept alive.
+     */
+    fun activityStarted(activity: Activity)
 
     /** How [activity] was opened. Reads only the activity, so call it on the main thread. */
     fun launchInfo(activity: Activity): LaunchInfo?

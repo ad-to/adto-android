@@ -36,4 +36,4 @@ internal fun Map<*, *>.number(key: String): Long? = (this[key] as? Number)?.toLo
 /** Zero means "not recorded". */
 internal fun Map<*, *>.time(key: String): Long? = number(key)?.takeIf { it > 0 }
 
-private fun Map<*, *>.flag(key: String): Boolean? = this[key] as? Boolean
+internal fun Map<*, *>.flag(key: String): Boolean? = this[key] as? Boolean

@@ -1,20 +1,29 @@
 package app.adto.device
 
+import android.annotation.SuppressLint
 import android.app.Activity
+import android.app.Application
 import android.content.Context
 import android.content.pm.PackageManager
+import android.content.pm.Signature
+import android.content.res.Configuration
+import android.content.res.Resources
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.provider.Settings
 import app.adto.core.AdtoDevice
 import app.adto.core.Pasteboard
 import java.io.File
+import java.lang.ref.WeakReference
+import java.security.MessageDigest
+import java.util.Locale
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import kotlin.coroutines.resume
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
-import kotlinx.coroutines.withContext
 
 /** The phone the app runs on. */
 internal class AndroidDevice(
@@ -25,11 +34,100 @@ internal class AndroidDevice(
      * and end when idle.
      */
     private val threads: ExecutorService = Executors.newCachedThreadPool(AdtoDevice.DaemonThreadFactory()),
+    /** Says the process's name, on an Android that has no call for it. */
+    private val commandLine: File = File("/proc/self/cmdline"),
 ) : Device {
     // Null while the application object is still being created.
     private val context: Context = context.applicationContext ?: context
 
     override val clipboard: Clipboard = AndroidClipboard(this.context)
+
+    @Volatile
+    private var lastActivity = WeakReference<Activity>(null)
+
+    override fun activityStarted(activity: Activity) {
+        lastActivity = WeakReference(activity)
+    }
+
+    private val resources: Resources get() = (lastActivity.get() ?: context).resources
+
+    override fun isMainProcess(): Boolean {
+        val process = orNull { processName() } ?: return true
+        return process == orNull { context.applicationInfo.processName }
+    }
+
+    private fun processName(): String? =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            Application.getProcessName()
+        } else {
+            commandLine.readText().substringBefore('\u0000').trim().ifEmpty { null }
+        }
+
+    override fun language(): String? = orNull { languageCode(resources.configuration.locales[0]) }
+
+    override fun osVersion(): String? = Build.VERSION.RELEASE.orNullIfBlank()
+
+    override suspend fun hardware(): Hardware = read(Hardware()) {
+        Hardware(
+            model = Build.MODEL.orNullIfBlank(),
+            manufacturer = Build.MANUFACTURER.orNullIfBlank(),
+            cpu = Build.SUPPORTED_ABIS.firstOrNull().orNullIfBlank(),
+            osBuild = Build.ID.orNullIfBlank(),
+            isPhysical = !isEmulator(),
+        )
+    }
+
+    override suspend fun carrier(): Carrier? = read(null) {
+        AdtoDevice.carrierInfo(context)?.let { info -> info.text("mcc")?.let { Carrier(it, info.text("mnc")) } }
+    }
+
+    override suspend fun webViewUserAgent(): String? = read(null) { AdtoDevice.webViewUserAgent(context) }
+
+    override suspend fun metaReferrer(fbAppId: String): MetaReferrer? = read(null) {
+        AdtoDevice.metaReferrer(context, fbAppId)?.let { answer ->
+            answer.text("referrer")?.let { MetaReferrer(it, answer.time("ts"), answer.flag("isCt")) }
+        }
+    }
+
+    override suspend fun signingCertificate(): String? = read(null) {
+        MessageDigest.getInstance("SHA-256").digest(signature().toByteArray())
+            .joinToString("") { "%02X".format(Locale.ROOT, it) }
+    }
+
+    /** The first one, also after the app changed its key. */
+    private fun signature(): Signature {
+        val packages = context.packageManager
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) {
+            // This one could once be fooled into other certificates. Here a wrong one opens nothing.
+            @SuppressLint("PackageManagerGetSignatures")
+            @Suppress("DEPRECATION")
+            return packages.getPackageInfo(context.packageName, PackageManager.GET_SIGNATURES).signatures!!.first()
+        }
+        val info = packages.getPackageInfo(context.packageName, PackageManager.GET_SIGNING_CERTIFICATES).signingInfo!!
+        return (if (info.hasMultipleSigners()) info.apkContentsSigners else info.signingCertificateHistory).first()
+    }
+
+    override suspend fun domainVerification(): Map<String, String>? = read(null) { AdtoDevice.domainVerification(context) }
+
+    override suspend fun screen(): Screen? = onMain {
+        orNull {
+            val metrics = resources.displayMetrics
+            // Not decorView, which would make one.
+            val window = lastActivity.get()?.window?.peekDecorView()?.takeIf { it.width > 0 && it.height > 0 }
+            Screen(window?.width ?: metrics.widthPixels, window?.height ?: metrics.heightPixels, metrics.density)
+        }
+    }
+
+    override suspend fun displaySettings(): DisplaySettings = read(DisplaySettings()) {
+        DisplaySettings(
+            darkMode = orNull {
+                resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
+            },
+            reduceMotion = orNull {
+                Settings.Global.getFloat(context.contentResolver, Settings.Global.TRANSITION_ANIMATION_SCALE, 1f) == 0f
+            },
+        )
+    }
 
     override suspend fun deviceId(): String? = read(null) { AdtoDevice.deviceId(context) }
 
@@ -89,7 +187,7 @@ internal class AndroidDevice(
         }
     }
 
-    override suspend fun stateFolder(): File? = read(null) {
+    override fun stateFolder(): File? = orNull {
         AdtoDevice.noBackupDirectory(context)
             ?.let { File(it, StateFile.FOLDER) }
             // Asked again after mkdirs, which is false when somebody else just made it.
@@ -135,8 +233,20 @@ private class AndroidClipboard(private val context: Context) : Clipboard {
     override suspend fun changeMarker(): Long? = onMain { Pasteboard.changeMarker(context) }
 
     override suspend fun clear(): Boolean = onMain { Pasteboard.clear(context) }
+}
 
-    private suspend fun <T> onMain(block: () -> T): T = withContext(Dispatchers.Main.immediate) { block() }
+/**
+ * Runs [block], which must not throw, on the main thread. Not `withContext`: a
+ * caller that gave up would wait for a main thread that is busy.
+ */
+private suspend fun <T> onMain(block: () -> T): T {
+    if (Looper.myLooper() == Looper.getMainLooper()) return block()
+    val main = Handler(Looper.getMainLooper())
+    return suspendCancellableCoroutine { waiting ->
+        val task = Runnable { waiting.resume(block()) }
+        main.post(task)
+        waiting.invokeOnCancellation { main.removeCallbacks(task) }
+    }
 }
 
 /** An Android call can throw more than its documentation says, errors included. */
@@ -145,3 +255,32 @@ private inline fun <T> orNull(block: () -> T): T? = try {
 } catch (_: Throwable) {
     null
 }
+
+private fun String?.orNullIfBlank(): String? = this?.trim()?.ifEmpty { null }
+
+/** Codes that Java keeps, or old phones hand out, and the ones of today: a link's click has the new ones. */
+private val newLanguages = mapOf("iw" to "he", "in" to "id", "ji" to "yi", "jw" to "jv", "mo" to "ro")
+private val newRegions = mapOf("BU" to "MM", "DD" to "DE", "FX" to "FR", "TP" to "TL", "YD" to "YE", "ZR" to "CD")
+
+/** Not `Locale.toString()`, which has the old codes and adds a "#". */
+internal fun languageCode(locale: Locale): String? {
+    if (locale.language.isEmpty()) return null
+    return listOf(
+        newLanguages[locale.language] ?: locale.language,
+        locale.script,
+        newRegions[locale.country] ?: locale.country,
+    ).filter { it.isNotEmpty() }.joinToString("_")
+}
+
+/** The rule of Flutter's device_info_plus, so that every AdTo SDK says the same about a phone. */
+private fun isEmulator(): Boolean =
+    Build.BRAND.startsWith("generic") && Build.DEVICE.startsWith("generic") ||
+        Build.FINGERPRINT.startsWith("generic") ||
+        Build.FINGERPRINT.startsWith("unknown") ||
+        Build.HARDWARE.contains("goldfish") ||
+        Build.HARDWARE.contains("ranchu") ||
+        Build.MODEL.contains("google_sdk") ||
+        Build.MODEL.contains("Emulator") ||
+        Build.MODEL.contains("Android SDK built for x86") ||
+        Build.MANUFACTURER.contains("Genymotion") ||
+        listOf("sdk", "vbox86p", "emulator", "simulator").any { Build.PRODUCT.contains(it) }

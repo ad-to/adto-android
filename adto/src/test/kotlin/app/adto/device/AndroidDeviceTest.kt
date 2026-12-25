@@ -4,18 +4,27 @@ import android.app.Activity
 import android.app.Application
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.ContentProvider
+import android.content.ContentValues
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.pm.Signature
+import android.content.pm.SigningInfo
+import android.content.res.Configuration
+import android.database.Cursor
+import android.database.MatrixCursor
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.Build
 import android.os.Looper
 import android.provider.Settings
+import android.telephony.TelephonyManager
 import app.adto.core.AdtoDevice
 import java.io.File
+import java.util.Locale
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
@@ -37,7 +46,9 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowApplication
 import org.robolectric.shadows.ShadowNetworkCapabilities
+import org.robolectric.util.ReflectionHelpers
 
 /**
  * The real reads against Robolectric's Android: the oldest version the SDK
@@ -65,7 +76,10 @@ class AndroidDeviceTest {
         "appInfo" to { it.appInfo() },
         "storeReferrers" to { it.storeReferrers(listOf(Store.VIVO)) },
         "connectionType" to { it.connectionType() },
-        "stateFolder" to { it.stateFolder() },
+        "carrier" to { it.carrier() },
+        "metaReferrer" to { it.metaReferrer("123") },
+        "signingCertificate" to { it.signingCertificate() },
+        "displaySettings" to { it.displaySettings() },
     )
 
     @Test
@@ -155,7 +169,7 @@ class AndroidDeviceTest {
     }
 
     @Test
-    fun `the state folder is the one that Flutter and React Native use`() = runBlocking {
+    fun `the state folder is the one that Flutter and React Native use`() {
         val folder = device.stateFolder()!!
         assertEquals(File(context.noBackupFilesDir, "adto"), folder)
         assertTrue(folder.isDirectory)
@@ -165,7 +179,7 @@ class AndroidDeviceTest {
     }
 
     @Test
-    fun `there is no state folder when it cannot be made`() = runBlocking {
+    fun `there is no state folder when it cannot be made`() {
         File(context.noBackupFilesDir, "adto").writeText("a file is in the way")
         assertNull(device.stateFolder())
     }
@@ -183,6 +197,181 @@ class AndroidDeviceTest {
         )
         assertEquals(true, launchInfo(link.addFlags(Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY))?.fromHistory)
         assertEquals(false, launchInfo(Intent(Intent.ACTION_MAIN))?.hasIntentData)
+    }
+
+    @Test
+    fun `knows the language in today's codes`() {
+        for ((tag, code) in mapOf(
+            "en-US" to "en_US",
+            "zh-Hans-CN" to "zh_Hans_CN",
+            "ar" to "ar",
+            "iw-IL" to "he_IL",
+            "he" to "he",
+            "in-ID" to "id_ID",
+            "ji" to "yi",
+            "jw" to "jv",
+            "mo-MD" to "ro_MD",
+            "sr-Latn" to "sr_Latn",
+            "de-DD" to "de_DE",
+        )) {
+            assertEquals(tag, code, languageCode(Locale.forLanguageTag(tag)))
+        }
+        assertNull(languageCode(Locale.ROOT))
+        RuntimeEnvironment.setQualifiers("ar-rEG")
+        assertEquals("ar_EG", device.language())
+    }
+
+    @Test
+    fun `asks the last started activity for its language, window and night mode`() = runBlocking {
+        RuntimeEnvironment.setQualifiers("en-rUS-w411dp-h914dp-notnight-xxhdpi")
+        assertEquals("en_US", device.language())
+        assertEquals(Screen(1233, 2742, 3f), device.screen())
+        assertEquals(false, device.displaySettings().darkMode)
+
+        val activity = Robolectric.buildActivity(FrenchAtNight::class.java).setup().get()
+        device.activityStarted(activity)
+        assertEquals("fr_FR", device.language())
+        assertEquals(true, device.displaySettings().darkMode)
+        activity.window.decorView.layout(0, 0, 500, 700)
+        assertEquals(Screen(500, 700, 3f), device.screen())
+    }
+
+    class FrenchAtNight : Activity() {
+        override fun attachBaseContext(base: Context) {
+            val own = Configuration(base.resources.configuration)
+            own.setLocale(Locale.FRANCE)
+            own.uiMode = Configuration.UI_MODE_NIGHT_YES or Configuration.UI_MODE_TYPE_NORMAL
+            super.attachBaseContext(base.createConfigurationContext(own))
+        }
+    }
+
+    @Test
+    fun `600 dp on the short side is a tablet`() {
+        assertFalse(Screen(1080, 2424, 2.625f).isTablet)
+        assertTrue(Screen(2560, 1600, 2f).isTablet)
+        assertFalse(Screen(2560, 1199, 2f).isTablet)
+        assertFalse(Screen(2560, 1600, 0f).isTablet)
+    }
+
+    @Test
+    fun `sees that animations are off`() = runBlocking {
+        assertEquals(false, device.displaySettings().reduceMotion)
+        Settings.Global.putFloat(context.contentResolver, Settings.Global.TRANSITION_ANIMATION_SCALE, 0f)
+        assertEquals(true, device.displaySettings().reduceMotion)
+    }
+
+    @Test
+    fun `reads the hardware, and knows an emulator`() = runBlocking {
+        fun build(field: String, value: Any) = ReflectionHelpers.setStaticField(Build::class.java, field, value)
+        for (field in listOf("BRAND", "DEVICE", "PRODUCT", "HARDWARE")) build(field, "tokay")
+        build("FINGERPRINT", "google/tokay/tokay:15/AP4A")
+        build("MODEL", " Pixel 9 ")
+        build("MANUFACTURER", "Google")
+        build("ID", "AP4A.250105.002")
+        build("SUPPORTED_ABIS", arrayOf("arm64-v8a", "armeabi-v7a"))
+        assertEquals(Hardware("Pixel 9", "Google", "arm64-v8a", "AP4A.250105.002", isPhysical = true), device.hardware())
+        for ((field, value) in listOf("HARDWARE" to "ranchu", "PRODUCT" to "sdk_gphone64_arm64", "MODEL" to "Android SDK built for x86")) {
+            val real = ReflectionHelpers.getStaticField<Any>(Build::class.java, field)
+            build(field, value)
+            assertEquals("$field $value", false, device.hardware().isPhysical)
+            build(field, real)
+        }
+        ReflectionHelpers.setStaticField(Build.VERSION::class.java, "RELEASE", "15")
+        assertEquals("15", device.osVersion())
+    }
+
+    @Test
+    fun `reads the carrier`() = runBlocking {
+        assertNull(device.carrier())
+        shadowOf(context.getSystemService(TelephonyManager::class.java)).setNetworkOperator("60202")
+        assertEquals(Carrier("602", "02"), device.carrier())
+    }
+
+    @Test
+    fun `hashes the certificate the app is signed with`() = runBlocking {
+        val certificate = "a certificate".toByteArray()
+        val packageInfo = shadowOf(context.packageManager).getInternalMutablePackageInfo(context.packageName)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            packageInfo.signingInfo = SigningInfo().also {
+                shadowOf(it).setSignatures(arrayOf(Signature(certificate)))
+            }
+        } else {
+            @Suppress("DEPRECATION")
+            packageInfo.signatures = arrayOf(Signature(certificate))
+        }
+        // echo -n 'a certificate' | shasum -a 256
+        assertEquals("81ACD762140FA692A142822D2FBE4DC6F54BCAA501F68AB37E5AEED0BAFE4D99", device.signingCertificate())
+    }
+
+    @Test
+    fun `knows the app's main process`() {
+        val main = context.applicationInfo.processName
+        val recent = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
+        fun isMain(name: String): Boolean {
+            if (recent) ShadowApplication.setProcessName(name)
+            val commandLine = File.createTempFile("cmdline", null).apply { writeText("$name\u0000\u0000\u0000") }
+            return AndroidDevice(context, commandLine = commandLine).isMainProcess()
+        }
+        assertTrue(isMain(main))
+        assertFalse(isMain("$main:push"))
+        if (!recent) assertTrue("no answer", AndroidDevice(context, commandLine = File("/no/such/file")).isMainProcess())
+    }
+
+    @Test
+    fun `reads what Meta's apps know`() = runBlocking {
+        assertNull(device.metaReferrer("123"))
+        MetaProvider.asked.clear()
+        Robolectric.buildContentProvider(MetaProvider::class.java).create("com.facebook.katana.provider.InstallReferrerProvider")
+        assertEquals(MetaReferrer("utm_source=x", 1_798_192_800_000, isClickThrough = true), device.metaReferrer("123"))
+        assertEquals(listOf("/123"), MetaProvider.asked)
+        assertNull("no app id", device.metaReferrer("abc"))
+    }
+
+    class MetaProvider : ContentProvider() {
+        override fun onCreate() = true
+        override fun query(uri: Uri, columns: Array<String>?, where: String?, args: Array<String>?, order: String?): Cursor {
+            asked += uri.path!!
+            return MatrixCursor(arrayOf("install_referrer", "is_ct", "actual_timestamp")).apply {
+                addRow(arrayOf<Any>("utm_source=x", 1, 1_798_192_800))
+            }
+        }
+        override fun getType(uri: Uri): String? = null
+        override fun insert(uri: Uri, values: ContentValues?): Uri? = null
+        override fun delete(uri: Uri, where: String?, args: Array<String>?) = 0
+        override fun update(uri: Uri, values: ContentValues?, where: String?, args: Array<String>?) = 0
+
+        companion object {
+            val asked = mutableListOf<String>()
+        }
+    }
+
+    @Test
+    fun `the other reads answer on any phone`() = runBlocking {
+        device.webViewUserAgent()
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) assertNull(device.domainVerification())
+    }
+
+    @Test
+    fun `the screen is read on the main thread, and a caller that gave up does not wait for it`() {
+        val threads = mutableSetOf<Thread>()
+        val watched = AndroidDevice(object : ContextWrapper(context) {
+            override fun getApplicationContext() = this
+            override fun getResources() = super.getResources().also { threads += Thread.currentThread() }
+        })
+        // The main thread, this one, is busy: nothing gets to run on it.
+        val gaveUp = CoroutineScope(Dispatchers.Default).async { withTimeoutOrNull(50) { watched.screen() } }
+        val giveUp = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
+        while (!gaveUp.isCompleted && System.nanoTime() < giveUp) Thread.sleep(5)
+        assertTrue("it still waits", gaveUp.isCompleted)
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals("the read was taken back", emptySet<Thread>(), threads)
+
+        val answer = CoroutineScope(Dispatchers.Default).async { watched.screen() }
+        while (!answer.isCompleted && System.nanoTime() < giveUp) {
+            shadowOf(Looper.getMainLooper()).idle()
+            Thread.sleep(5)
+        }
+        assertEquals(setOf(Looper.getMainLooper().thread), threads)
     }
 
     @Test
@@ -238,6 +427,10 @@ class AndroidDeviceTest {
         assertEquals(AppInfo(context.packageName), broken.appInfo())
         assertNull(broken.connectionType())
         assertNull(broken.stateFolder())
+        assertNull(broken.carrier())
+        assertNull(broken.metaReferrer("123"))
+        assertNull(broken.signingCertificate())
+        assertNull(broken.domainVerification())
         assertEquals(setOf(Store.VIVO), broken.storeReferrers(listOf(Store.VIVO)).keys)
         assertFalse(broken.clipboard.hasText())
         assertNull(broken.clipboard.readUrl())
@@ -252,7 +445,8 @@ class AndroidDeviceTest {
         assertNull(device.deviceId())
         assertEquals(AppInfo(context.packageName), device.appInfo())
         assertNull(device.connectionType())
-        assertNull(device.stateFolder())
+        assertEquals(Hardware(), device.hardware())
+        assertEquals(DisplaySettings(), device.displaySettings())
         assertEquals(ReferrerStatus.ERROR, device.storeReferrers(listOf(Store.VIVO))[Store.VIVO]?.status)
     }
 
