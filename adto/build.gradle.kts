@@ -63,6 +63,11 @@ kotlin {
     }
 }
 
+// Android has no JDK: the library's own code compiles against android.jar alone.
+tasks.withType<KotlinJvmCompile>().configureEach {
+    if (!name.contains("Test")) compilerOptions.noJdk = true
+}
+
 // The public API is in api/adto.api. A change to it fails apiCheck, a part of
 // `check`, until apiDump has put it in the same commit.
 //
