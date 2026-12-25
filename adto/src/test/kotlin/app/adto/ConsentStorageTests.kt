@@ -115,6 +115,55 @@ class ConsentStorageTests {
     }
 
     @Test
+    fun `a no that could not be saved is saved when the user comes back`() {
+        leave(savedCustomer)
+        launch()
+        h.storage.failWrites += StateFile.SDK_STATE
+        assertEquals("Could not save the collection opt-out", answer(false))
+        comeBack()
+        assertTrue("the disk still does not take it", "old-customer" in state!!)
+        assertEquals("Could not save the collection opt-out", answer(true))
+
+        h.storage.failWrites.clear()
+        h.transport.sent.clear()
+        comeBack()
+        assertEquals("""{"enabled":false,"install_id":"kept"}""", state)
+        assertNull(marker)
+        assertSilent()
+        h.storage.log.clear()
+        comeBack()
+        assertEquals("once is enough", emptyList<String>(), h.storage.log)
+        assertRestartDenied()
+    }
+
+    @Test
+    fun `a no that is saved when the user comes back lets a later yes through, once the events are gone`() {
+        leave(savedCustomer)
+        h.transport.fail("/api/v1/events")
+        launch()
+        h.storage.failWrites += StateFile.SDK_STATE
+        h.storage.failDeletes += StateFile.EVENT_QUEUE
+        assertEquals("Could not save the collection opt-out", answer(false))
+        h.storage.failWrites.clear()
+        comeBack()
+        assertEquals("Opt-out saved but could not clear queued events", answer(true))
+        assertFalse(enabled())
+
+        h.storage.failWrites += StateFile.SDK_STATE
+        assertEquals("Could not save the collection opt-out", answer(false))
+        h.storage.failWrites.clear()
+        h.storage.failDeletes.clear()
+        comeBack()
+        assertFalse(enabled())
+        h.transport.answer("/api/v1/events", "{}")
+        h.transport.sent.clear()
+        assertNull(answer(true))
+        send("new_event")
+        assertTrue("new_event" in sentEvents)
+        assertFalse("old" in sentEvents)
+    }
+
+    @Test
     fun `after a no that could not be saved, the next start does not go on with the old customer`() {
         launch()
         Adto.identify(AdtoUser.Builder("old-customer").build())
