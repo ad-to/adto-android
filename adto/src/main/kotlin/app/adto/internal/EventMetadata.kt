@@ -15,6 +15,12 @@ private const val MAX_ITEMS = 16 * 1024
 /** The steps that the data of one event may take. Many times what any event needs that can be sent. */
 private const val MAX_STEPS = 16L * EventQueue.MAX_EVENT_BYTES
 
+/** The server takes no larger request for a link. */
+internal const val MAX_LINK_BYTES = 1024 * 1024
+
+/** The same for the data of a link. Data that fits has an eighth of these values at most, and may have others that are left out. */
+private const val MAX_LINK_STEPS = 4L * MAX_LINK_BYTES
+
 /**
  * What a collection of the app that throws counts as. To make and catch the
  * exception takes as long as hundreds of plain values, so data full of such
@@ -56,17 +62,14 @@ internal fun eventMetadata(metadata: Map<*, *>?): Map<String, Any?>? = try {
     TOO_MUCH_DATA
 }
 
-/** The server takes no larger request for a link. */
-internal const val MAX_LINK_BYTES = 1024 * 1024
-
 /**
  * The same for the data of a link, which stays with the link, so it is never
- * cut: null when it is too large to copy, has more than [MAX_DEPTH] maps and
- * lists inside each other, contains itself, or fails while it is read. Whether
- * the server takes what is left is only known for the whole link.
+ * cut: null when it is too large to copy or takes too many steps, has more than
+ * [MAX_DEPTH] maps and lists inside each other, contains itself, or fails while it
+ * is read. Whether the server takes what is left is only known for the whole link.
  */
 internal fun linkMetadata(metadata: Map<*, *>): Map<String, Any?>? = try {
-    copyOf(metadata, MAX_LINK_BYTES.toLong(), maxSteps = Long.MAX_VALUE, whole = true)
+    copyOf(metadata, MAX_LINK_BYTES.toLong(), MAX_LINK_STEPS, whole = true)
 } catch (_: GivenUp) {
     null
 }
@@ -83,9 +86,6 @@ private fun copyOf(metadata: Map<*, *>?, maxBytes: Long, maxSteps: Long, whole: 
 
 /** Throws [GivenUp] after [maxSteps], and with [whole] also where it would leave out a map or list, or a part of one. */
 private class MetadataCopy(private val maxBytes: Long, private val maxSteps: Long, private val whole: Boolean) {
-    /** Two characters for each, at least. */
-    private val maxItems = if (whole) maxBytes / 2 else MAX_ITEMS.toLong()
-
     /** The maps and lists around the current value. */
     private val path = IdentityHashMap<Any, Unit>()
 
@@ -95,9 +95,20 @@ private class MetadataCopy(private val maxBytes: Long, private val maxSteps: Lon
     /** Every value that was read, also of what is left out, and [FAILURE_STEPS] for each failure. Unlike [bytes] it is never set back. */
     private var steps = 0L
 
+    /** Those of [steps] that are values of the maps and lists around the current one. They all stay in memory until it is copied. */
+    private var held = 0L
+
     private fun count(more: Int = 1) {
         steps += more
         if (steps > maxSteps) throw GivenUp()
+    }
+
+    /** Counts one value of a map or list, while the app's collection is read: it may never end. */
+    private fun countValue() {
+        count()
+        held++
+        // In a text that is sent whole each takes two characters at least.
+        if (whole && held > maxBytes / 2) throw GivenUp()
     }
 
     fun copy(value: Any?): Any? {
@@ -128,6 +139,7 @@ private class MetadataCopy(private val maxBytes: Long, private val maxSteps: Lon
         if (path.size >= MAX_DEPTH || path.containsKey(value)) return leaveOut()
         path[value] = Unit
         val before = bytes
+        val heldBefore = held
         return try {
             copy()
         } catch (e: GivenUp) {
@@ -138,6 +150,7 @@ private class MetadataCopy(private val maxBytes: Long, private val maxSteps: Lon
             count(FAILURE_STEPS)
             leaveOut()
         } finally {
+            held = heldBefore
             path.remove(value)
         }
     }
@@ -151,7 +164,7 @@ private class MetadataCopy(private val maxBytes: Long, private val maxSteps: Lon
     private fun copyMap(map: Map<*, *>): Any {
         val given = LinkedHashMap<String, Any?>()
         for ((key, value) in map) {
-            count()
+            countValue()
             when (key) {
                 is String -> given[key] = value
                 is Number, is Boolean -> given[key.toString()] = value
@@ -172,9 +185,8 @@ private class MetadataCopy(private val maxBytes: Long, private val maxSteps: Lon
     private fun copyList(items: Iterable<*>): Any {
         val given = ArrayList<Any?>()
         for (item in items) {
-            count()
-            // A lazy one may never end.
-            if (given.size >= maxItems) return leaveOut()
+            countValue()
+            if (!whole && given.size >= MAX_ITEMS) return OMIT
             given += item
         }
         val copy = ArrayList<Any?>()

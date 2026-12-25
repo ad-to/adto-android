@@ -3,6 +3,7 @@ package app.adto.internal
 import app.adto.AdtoLinkRequest
 import java.math.BigDecimal
 import java.math.BigInteger
+import java.util.AbstractMap.SimpleEntry
 import java.util.Date
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotSame
@@ -202,6 +203,77 @@ class EventMetadataTest {
         // The same value in two places is no reason.
         val shared = listOf(1L)
         assertEquals(mapOf("a" to shared, "b" to shared), linkMetadata(mapOf("a" to shared, "b" to shared)))
+    }
+
+    /** A map or list of [size] values, or without an end, that says how many of them were read. */
+    private class Counted(private val size: Int = Int.MAX_VALUE, private val value: (Int) -> Any?) {
+        var reads = 0
+        private fun values(): Sequence<Any?> = generateSequence(0) { it + 1 }.take(size).map { value(it) }.onEach { reads++ }
+        val list = values().asIterable()
+        val map = object : AbstractMap<Any?, Any?>() {
+            override val entries: Set<Map.Entry<Any?, Any?>> = object : AbstractSet<Map.Entry<Any?, Any?>>() {
+                override val size get() = this@Counted.size
+                override fun iterator(): Iterator<Map.Entry<Any?, Any?>> =
+                    this@Counted.values().mapIndexed { i, value -> SimpleEntry<Any?, Any?>("k$i", value) }.iterator()
+            }
+        }
+    }
+
+    @Test
+    fun `data of a link that is small as text but takes too long to read is no data`() {
+        for (isMap in listOf(false, true)) {
+            // One map or list of values that JSON does not have, again and again. As a list it is too large as text too.
+            val opaque = Opaque()
+            val inner = Counted(16_000) { opaque }
+            val same: Any = if (isMap) inner.map else Iterable { inner.map.values.iterator() }
+            assertNull(linkMetadata((1..16_000).associate { "$it" to same }))
+            assertTrue("${inner.reads}", inner.reads in 500_000..4 * MAX_LINK_BYTES)
+        }
+        // Each entry of a map without text is one step, and none of them is held longer than its map.
+        val some = Counted(16_000) { Opaque() }
+        assertEquals(emptyMap<String, Any>(), linkMetadata(mapOf("a" to some.map))?.get("a"))
+        assertEquals(200, linkMetadata((1..200).associate { "$it" to some.map })?.size)
+    }
+
+    @Test
+    fun `a map or list without an end is not read to more than fits`() {
+        for (isMap in listOf(false, true)) {
+            fun Counted.data(): Any = if (isMap) map else list
+            val endless = Counted { null }
+            assertNull(linkMetadata(mapOf("a" to endless.data())))
+            assertTrue("${endless.reads}", endless.reads <= MAX_LINK_BYTES / 2 + 1)
+            // What waits in all of them together counts, and not in each one.
+            val all = mutableListOf<Counted>()
+            val nested = (1..30).fold<Int, Any>(1) { inner, _ -> Counted(500_000) { if (it == 499_999) inner else null }.also { all += it }.data() }
+            assertNull(linkMetadata(mapOf("a" to nested)))
+            assertTrue("${all.map { it.reads }}", all.sumOf { it.reads } <= MAX_LINK_BYTES / 2 + 1)
+        }
+        val endless = Counted { null }
+        assertSame(TOO_MUCH_DATA, eventMetadata(mapOf("a" to endless.map)))
+        assertTrue("${endless.reads}", endless.reads <= 16 * EventQueue.MAX_EVENT_BYTES + 1)
+    }
+
+    @Test
+    fun `ordinary data of a link works up to its limit`() {
+        // Short names, so that as many as can be sent are in it.
+        val names = (0 until 36 * 36 * 36).map { it.toString(36).padStart(3, '_') }
+        val signs = ('0'..'9') + ('a'..'z') + ('A'..'Z') + "!#$%&()*+,-./:;<=>?@[]^_`{|}~".toList()
+        val shortest = signs.asSequence().flatMap { a -> signs.asSequence().flatMap { b -> signs.asSequence().map { c -> "$a$b$c" } } }
+        for (data in listOf(
+            mapOf("numbers" to List(500_000) { 1L }),
+            mapOf("text" to "x".repeat(MAX_LINK_BYTES - 100)),
+            shortest.take(130_000).associateWith { 1L },
+            mapOf("lists" to List(100_000) { listOf(1L, null) }),
+            names.associateWith { mapOf("a" to true) },
+        )) {
+            assertEquals(data, linkMetadata(data))
+            assertTrue(Json.write(data).length in MAX_LINK_BYTES / 2..MAX_LINK_BYTES)
+        }
+        // The copy counts two characters for each, and leaves the exact size to the whole link.
+        val nulls = mapOf("nulls" to List(500_000) { null })
+        assertEquals(nulls, linkMetadata(nulls))
+        val halfUnknown = (1..150_000).associate { "k$it" to if (it % 2 == 0) 1L else Opaque() }
+        assertEquals(halfUnknown.filterValues { it is Long }, linkMetadata(halfUnknown))
     }
 
     @Test
