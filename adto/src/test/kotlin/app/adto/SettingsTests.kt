@@ -274,6 +274,13 @@ class SettingsTests {
     }
 
     @Test
+    fun `the owner in the file`() {
+        // Made with Python's `hashlib`. The other AdTo SDKs write the same.
+        assertEquals("36fd5fe13f24bad6", settingsOwner(AdtoConfig.Builder("adto_pub_abc").build()))
+        assertEquals("94d18ce0566742f3", settingsOwner(AdtoConfig.Builder("adto_pub_abc").baseUrl("http://localhost:3000/").build()))
+    }
+
+    @Test
     fun `saved settings belong to one key and one server`() {
         open()
         assertFalse("the key is not in the file", Harness.API_KEY in h.storage.text(StateFile.SERVER_CONFIG)!!)

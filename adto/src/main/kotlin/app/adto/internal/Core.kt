@@ -107,7 +107,12 @@ internal class Core(
         collectWithSettings(Cause.SCREEN)
     }
 
-    /** What the account chose holds from the first request on. An opt-out while this waits stops it. */
+    /**
+     * What the account chose holds from the first request on. An opt-out while this waits stops it.
+     *
+     * Meanwhile [enabled] is already true, and links, events and `foreground` already come in. A slot
+     * starts to report at `collectionOn`, not before.
+     */
     private fun collectWithSettings(cause: Cause) {
         val generation = generation
         settings.beforeStart { if (canSend(generation)) collectionOn(cause) }

@@ -101,11 +101,11 @@ internal class ApiClient(private val line: Line, private val config: AdtoConfig,
             val nowMs = line.run { it.serverClock.nowMs() }
             throw apiError(answer, "${request.failure} (HTTP ${answer.status})", nowMs)
         }
-        if (text.isBlank()) return ApiAnswer(answer.status, emptyMap())
         Json.readObject(text)?.let { return ApiAnswer(answer.status, it) }
         val requestId = answer.headers["x-request-id"]
             // The login page of a Wi-Fi network also answers with 200.
             ?: throw AdtoError(AdtoError.Type.NETWORK, "${request.failure}: the answer is not from AdTo")
+        if (text.isBlank()) return ApiAnswer(answer.status, emptyMap())
         throw AdtoError(
             AdtoError.Type.UNKNOWN,
             "${request.failure}: the answer could not be read",

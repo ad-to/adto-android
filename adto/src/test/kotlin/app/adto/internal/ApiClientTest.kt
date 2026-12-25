@@ -127,6 +127,9 @@ class ApiClientTest {
         h.transport.answer = null
         h.transport.answer(post.path, "")
         assertEquals(emptyMap<String, Any?>(), h.now { api.ask(post) }.body)
+        // Not even an empty one says that the request arrived.
+        h.transport.answer = { Answer(200, "", fromServer = false) }
+        assertEquals("Failed to create link: the answer is not from AdTo", errorOf { api.ask(post) }.message)
     }
 
     @Test
