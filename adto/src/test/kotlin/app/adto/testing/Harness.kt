@@ -6,6 +6,7 @@ import app.adto.AdtoConfig
 import app.adto.AdtoError
 import app.adto.internal.Core
 import app.adto.internal.Parts
+import app.adto.internal.SDK_MARK
 import app.adto.internal.Sdk
 import app.adto.internal.Storage
 import app.adto.internal.Wiring
@@ -52,7 +53,20 @@ internal class Harness(var wiring: Wiring = Wiring()) {
     // up, as it does between real threads.
     private val app = CoroutineScope(StandardTestDispatcher(scheduler, "app"))
     private val mainThread = StandardTestDispatcher(scheduler, "main")
-    val main = Executor { mainThread.dispatch(EmptyCoroutineContext, it) }
+    val main = Executor { task ->
+        mainThread.dispatch(EmptyCoroutineContext) {
+            isOnMain = true
+            try {
+                task.run()
+            } finally {
+                isOnMain = false
+            }
+        }
+    }
+
+    /** Whether what runs now is on the app's main thread. */
+    var isOnMain = false
+        private set
 
     var sdk: Sdk = newSdk()
         private set
@@ -70,19 +84,23 @@ internal class Harness(var wiring: Wiring = Wiring()) {
     private lateinit var process: Process
 
     /** An SDK that has not started, behind `Adto` from now on. */
-    private fun newSdk() = Sdk(main, log, whenMainIdle = { main.execute(it) }) { _, config ->
-        process = Process(StandardTestDispatcher(scheduler, "line"))
-        Parts(
-            device = device,
-            clock = clock,
-            log = log,
-            storage = disk ?: storage,
-            transport = transport,
-            lineDispatcher = process,
-            jobDispatcher = StandardTestDispatcher(scheduler, "jobs"),
-            wiring = wiring,
-        ).also { lastConfig = config }
-    }.also { Adto.sdk = it }
+    private fun newSdk(): Sdk {
+        // It ends with the process.
+        System.clearProperty(SDK_MARK)
+        return Sdk(main, log, whenMainIdle = { main.execute(it) }) { _, config ->
+            process = Process(StandardTestDispatcher(scheduler, "line"))
+            Parts(
+                device = device,
+                clock = clock,
+                log = log,
+                storage = disk ?: storage,
+                transport = transport,
+                lineDispatcher = process,
+                jobDispatcher = StandardTestDispatcher(scheduler, "jobs"),
+                wiring = wiring,
+            ).also { lastConfig = config }
+        }.also { Adto.sdk = it }
+    }
 
     fun start(config: AdtoConfig = lastConfig) = Adto.initialize(RuntimeEnvironment.getApplication(), config)
 
