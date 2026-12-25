@@ -89,9 +89,7 @@ internal class LinkPipeline(
     /** Links that nobody looked at yet, oldest first. */
     private val waiting = ArrayDeque<ArrivedLink>()
 
-    private val deduper = LinkDeduper(REPEAT_MS)
-
-    /** By address, those that a repeat can still come for. */
+    /** By address, oldest first: those that a repeat can still come for. */
     private val recent = mutableMapOf<String, ArrivedLink>()
 
     /** The app has them. Their reports wait for its first yes. */
@@ -173,8 +171,9 @@ internal class LinkPipeline(
             log.debug { "A link was ignored: it is no AdTo link of this app" }
             return finish(link)
         }
-        recent.values.removeAll { link.arrivedAtMs - it.arrivedAtMs > REPEAT_MS }
-        if (!deduper.isNew(link.url, link.arrivedAtMs)) return recent.getValue(link.url).whenDone(link::end)
+        forgetRecentBefore(link.arrivedAtMs - REPEAT_MS)
+        // The same tap, handed on by another activity or by the app itself.
+        recent[link.url]?.let { return it.whenDone(link::end) }
         recent[link.url] = link
         link.name = name
         delivery += link
@@ -187,6 +186,12 @@ internal class LinkPipeline(
             }
             else -> lookUp(link, core.generation)
         }
+    }
+
+    /** Looks at no more than it forgets: there can be thousands. */
+    private fun forgetRecentBefore(ms: Long) {
+        val oldest = recent.values.iterator()
+        while (oldest.hasNext() && oldest.next().arrivedAtMs < ms) oldest.remove()
     }
 
     /** Reports the link and asks what it is. The app waits for the second only, and not for long. */

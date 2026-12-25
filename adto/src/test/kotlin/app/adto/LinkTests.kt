@@ -620,6 +620,18 @@ class LinkTests {
     }
 
     @Test
+    fun `thousands of links in a row do not slow each other down`() {
+        h.storage.put(StateFile.SDK_STATE, """{"enabled":false}""")
+        start()
+        val before = System.nanoTime()
+        for (i in 1..60_000) h.sdk.post { it.links.arrive("https://demo.adto.app/link$i", LinkSource.SYSTEM, 0, null) }
+        h.settle()
+        val seconds = (System.nanoTime() - before) / 1_000_000_000
+        assertEquals(60_000, clicks.size)
+        assertTrue("$seconds s", seconds < 10)
+    }
+
+    @Test
     fun `a new process knows no link of the one before`() {
         h.start(waiting)
         h.openWith(spring)
