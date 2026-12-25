@@ -176,9 +176,53 @@ class EventMetadataTest {
     }
 
     @Test
-    fun `the data of a link has no such limit`() {
-        val large = mapOf("a" to "x".repeat(100_000), "b" to "x".repeat(100_000))
-        assertEquals(large, jsonSafeMetadata(large))
-        assertEquals(large, AdtoLinkRequest.Builder("spring").metadata(large).build().metadata)
+    fun `the data of a link is copied whole, or not at all when it is far too large`() {
+        val large = mapOf("a" to "x".repeat(500_000), "b" to List(200_000) { 1L }, "none" to Double.NaN)
+        assertEquals(large - "none", linkMetadata(large))
+        assertEquals(large - "none", AdtoLinkRequest.Builder("spring").metadata(large).build().metadata)
+        for (tooLarge in listOf(large + ("c" to "x".repeat(200_000)) + ("d" to 1), mapOf("a" to generateSequence(1) { 1 }.asIterable()))) {
+            assertNull(linkMetadata(tooLarge))
+            val request = AdtoLinkRequest.Builder("spring").metadata(tooLarge).build()
+            assertNull(request.metadata)
+            assertTrue(request.hasBadMetadata)
+        }
+    }
+
+    @Test
+    fun `the copy of a link's data ends when it is too large or contains itself`() {
+        for (leaf in listOf(1, "", Double.NaN, emptyList<Any>(), emptyMap<String, Any>())) {
+            // Few in memory, and more than any phone can hold as a copy.
+            val lists = (1..30).fold<Int, Any>(leaf) { inner, _ -> List(10) { inner } }
+            val maps = (1..30).fold<Int, Any>(leaf) { inner, _ -> (1..10).associate { "$it" to inner } }
+            assertNull("$leaf", linkMetadata(mapOf("a" to lists)))
+            assertNull("$leaf", linkMetadata(mapOf("a" to maps)))
+        }
+        val self = mutableListOf<Any>(1).also { it.add(it) }
+        assertNull(linkMetadata(mapOf("a" to self)))
+        // The same value in two places is no reason.
+        val shared = listOf(1L)
+        assertEquals(mapOf("a" to shared, "b" to shared), linkMetadata(mapOf("a" to shared, "b" to shared)))
+    }
+
+    @Test
+    fun `a map or list that throws while it is read is no data for a link, wherever it is`() {
+        val list = Iterable<Int> { error("bad value") }
+        val late = Iterable<Any> { sequence { yield(1); throw ConcurrentModificationException() }.iterator() }
+        val map = object : AbstractMap<String, Any>() {
+            override val entries: Set<Map.Entry<String, Any>> get() = error("bad value")
+        }
+        for (bad in listOf(list, late, map)) {
+            assertNull(linkMetadata(mapOf("ok" to 1, "bad" to bad)))
+            assertNull(linkMetadata(mapOf("ok" to 1, "in" to listOf(mapOf("bad" to bad)))))
+            assertEquals("an event goes without it", mapOf("ok" to 1L), eventMetadata(mapOf("ok" to 1, "bad" to bad)))
+        }
+        assertNull(linkMetadata(map))
+    }
+
+    @Test
+    fun `the data of a link may have thirty-two maps and lists inside each other`() {
+        fun nested(count: Int) = mapOf("a" to (1..count).fold<Int, Any>(1L) { inner, _ -> listOf(inner) })
+        assertEquals(nested(31), linkMetadata(nested(31)))
+        assertNull(linkMetadata(nested(32)))
     }
 }

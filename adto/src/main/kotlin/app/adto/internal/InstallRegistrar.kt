@@ -39,7 +39,11 @@ internal class InstallRegistrar(private val core: Core) : InstallSlot {
     override var registeredThisProcess = false
         private set
 
-    override val installId: String? get() = saved.current?.installId
+    /** Whether what is saved counts for this phone: a try has looked, or an earlier look could compare the two. */
+    private var isLookedAt = false
+
+    /** Null until [isLookedAt]: the file can have come here from another phone. */
+    override val installId: String? get() = if (isLookedAt) saved.current?.installId else null
 
     override val isSettled: Boolean get() = saved.isSettled
 
@@ -114,6 +118,7 @@ internal class InstallRegistrar(private val core: Core) : InstallSlot {
         val decision = core.line.run {
             if (!core.canSend(generation)) return@run null
             look(installedAt)
+            isLookedAt = true
             saved.begin(installedAt)
         }
         val state = when (decision) {
@@ -171,6 +176,7 @@ internal class InstallRegistrar(private val core: Core) : InstallSlot {
     /** The server has the install, also when the user said no meanwhile: it must not be registered again after the next yes. */
     private fun registered(end: End.Registered, goesOn: Boolean, generation: Int) {
         registeredThisProcess = true
+        val outcome = RegisteredInstall(end.install, end.referrer)
         // Its own file first: from that one the next start can fill the other. The app hears of it when both are saved.
         saved.update {
             it.copy(
@@ -178,15 +184,14 @@ internal class InstallRegistrar(private val core: Core) : InstallSlot {
                 trackedAtMs = clock.wallMs(),
                 lastError = null,
                 installId = end.installId,
-                referrerClaimed = end.referrer.isFinal,
+                referrerClaimed = end.referrer.isFinal && !outcome.isReferrerUnseen,
                 referrerStatus = end.referrer.status,
-                // For a try it had before, the server answers what it said then, and does not look at this referrer.
-                referrerSent = end.referrer.hasReferrer && !end.install.replayed,
+                referrerSent = end.referrer.hasReferrer && !outcome.isReferrerUnseen,
             )
         }
         core.state.setInstallId(end.installId)
         core.deliver(end.install)
-        if (goesOn) core.claims.afterRegistered(RegisteredInstall(end.install, end.referrer), generation)
+        if (goesOn) core.claims.afterRegistered(outcome, generation)
     }
 
     private fun failed(end: End.Failed, goesOn: Boolean) {
@@ -222,6 +227,7 @@ internal class InstallRegistrar(private val core: Core) : InstallSlot {
             val state = look(installedAt) ?: return@run false
             // The file says which install it is about, and the phone does not say whether that is this one.
             if (installedAt == null && state.firstInstallTime != null) return@run false
+            isLookedAt = true
             if (registeredThisProcess || !saved.isSettled) return@run false
             // Its own file is written first, so where the two differ it has the newer id.
             state.installId?.let(core.state::setInstallId)

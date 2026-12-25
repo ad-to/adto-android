@@ -264,7 +264,7 @@ class InstallRetryTests {
             return listOf("referrer_status", "referrer_claimed", "referrer_sent").map(h.savedInstall!!::get)
         }
         assertEquals(listOf("ok", true, true), noted(ReferrerStatus.OK, "utm_source=x"))
-        assertEquals("the server did not look at it", listOf("ok", true, false), noted(ReferrerStatus.OK, "utm_source=x", replayed = true))
+        assertEquals("the server did not look at it", listOf("ok", false, false), noted(ReferrerStatus.OK, "utm_source=x", replayed = true))
         assertEquals("ask again", listOf("timeout", false, false), noted(ReferrerStatus.TIMEOUT, null))
         assertEquals(listOf("service_unavailable", false, false), noted(ReferrerStatus.SERVICE_UNAVAILABLE, ""))
     }
@@ -599,6 +599,24 @@ class InstallRetryTests {
         h.advance(3000)
         assertNull(h.onLine { it.installId })
         assertEquals(1, h.installs.size)
+    }
+
+    @Test
+    fun `the install names no id before its file was compared with this phone`() {
+        restore()
+        // The start gives up its wait for this read, and the try is still at it.
+        h.device.delays["appInfo"] = 5000
+        h.start()
+        h.starts.open()
+        h.advance(4000)
+        assertNull(h.onLine { it.install.installId })
+        h.advance(4000)
+        assertEquals(INSTALL_ID, h.onLine { it.install.installId })
+        h.device.delays.clear()
+        h.relaunch()
+        assertNull(h.onLine { it.install.installId })
+        h.settle()
+        assertEquals("the look of a start in the background counts too", INSTALL_ID, h.onLine { it.install.installId })
     }
 
     @Test

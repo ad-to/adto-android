@@ -4,7 +4,7 @@ import android.content.Intent
 import app.adto.internal.Reply
 import app.adto.testing.FakeAppStarts
 import app.adto.testing.Harness
-import app.adto.testing.SmallLinkReports
+import app.adto.testing.linkHarness
 import app.adto.testing.listen
 import app.adto.testing.openWith
 import app.adto.testing.reported
@@ -26,7 +26,7 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class HeldLinkTests {
-    private val h = SmallLinkReports.harness()
+    private val h = linkHarness()
     private val launch = "https://demo.adto.app/spring"
     private val later = "https://demo.adto.app/summer"
 

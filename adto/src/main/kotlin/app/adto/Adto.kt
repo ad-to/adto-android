@@ -171,6 +171,9 @@ public object Adto {
      * A link the user tapped inside the app: counted as an open, not as a
      * click. Null if it is not an AdTo link. The answer can take until the app
      * has shown its first screen, so do not wait for it before you show one.
+     * At most 50 links wait for that or for the account's settings. One more
+     * takes the place of the oldest, which is then answered with null although
+     * it is an AdTo link.
      */
     @JvmStatic
     @JvmSynthetic
@@ -181,6 +184,9 @@ public object Adto {
      * A link the user tapped inside the app: counted as an open, not as a
      * click. Null if it is not an AdTo link. The answer can take until the app
      * has shown its first screen, so do not wait for it before you show one.
+     * At most 50 links wait for that or for the account's settings. One more
+     * takes the place of the oldest, which is then answered with null although
+     * it is an AdTo link.
      */
     @JvmStatic
     public fun handleUrl(url: String, callback: AdtoCallback<AdtoLinkClick?>) {

@@ -1,6 +1,7 @@
 package app.adto.internal
 
 import app.adto.AdtoCollection
+import app.adto.core.AdtoDevice
 import app.adto.device.AppInfo
 import app.adto.device.Carrier
 import app.adto.device.ConnectionType
@@ -19,7 +20,8 @@ import kotlinx.coroutines.withTimeoutOrNull
 /** How long the SDK waits for what Android knows about the app. */
 internal const val APP_INFO_WAIT_MS = 3000L
 
-private const val READ_WAIT_MS = 1500L
+/** How long a report waits for one value of the phone, and then goes without. */
+internal const val READ_WAIT_MS = 1500L
 
 internal val ReferrerAnswer.hasReferrer: Boolean get() = !answer?.referrer.isNullOrEmpty()
 
@@ -82,7 +84,7 @@ internal suspend fun readForInstall(core: Core, generation: Int): InstallReads =
 private suspend fun readTier(core: Core, generation: Int): DeviceTier = coroutineScope {
     val device = core.parts.device
     // The registration waits this long for the stores anyway, and on a slow phone these reads need it too.
-    val longWait = maxOf(READ_WAIT_MS, core.config.installReferrerTimeoutMs)
+    val longWait = core.config.installReferrerTimeoutMs.coerceIn(READ_WAIT_MS, AdtoDevice.MAX_REFERRER_TIMEOUT_MS)
     val deviceId = async { read(longWait) { core.deviceValues.deviceId(generation) } }
     val hardware = async { read(longWait) { device.hardware() } }
     val screen = async { read(longWait) { device.screen() } }
@@ -95,7 +97,8 @@ private suspend fun readTier(core: Core, generation: Int): DeviceTier = coroutin
     )
 }
 
-private suspend fun <T> read(waitMs: Long, block: suspend () -> T?): T? = orNull { withTimeoutOrNull(waitMs) { block() } }
+/** For jobs: what [block] reads from the phone. Null when that fails or takes longer. */
+internal suspend fun <T> read(waitMs: Long, block: suspend () -> T?): T? = orNull { withTimeoutOrNull(waitMs) { block() } }
 
 private suspend fun <T> orNull(block: suspend () -> T?): T? = try {
     block()

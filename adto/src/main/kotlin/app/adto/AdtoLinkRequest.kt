@@ -1,6 +1,6 @@
 package app.adto
 
-import app.adto.internal.jsonSafeMetadata
+import app.adto.internal.linkMetadata
 
 /** A link to create, for [Adto.createLink]. */
 public class AdtoLinkRequest private constructor(builder: Builder) {
@@ -21,6 +21,9 @@ public class AdtoLinkRequest private constructor(builder: Builder) {
     public val adgroup: String? = builder.adgroup
     public val creative: String? = builder.creative
 
+    /** Its [metadata] could not be copied whole. It is null then, and the link is not created. */
+    internal val hasBadMetadata: Boolean = builder.hasBadMetadata
+
     override fun toString(): String = "AdtoLinkRequest(slug=$slug)"
 
     /** @param slug The last part of the link's address. */
@@ -28,6 +31,8 @@ public class AdtoLinkRequest private constructor(builder: Builder) {
         internal var target: String? = null
             private set
         internal var metadata: Map<String, Any?>? = null
+            private set
+        internal var hasBadMetadata: Boolean = false
             private set
         internal var appId: String? = null
             private set
@@ -61,11 +66,15 @@ public class AdtoLinkRequest private constructor(builder: Builder) {
 
         /**
          * Your own data, given to the app with the install or the opened link. May hold what
-         * [Adto.trackEvent] takes, and is copied like it.
+         * [Adto.trackEvent] takes, and is copied like it. [Adto.createLink] fails when the whole link is larger
+         * than 1 MB, when more than 32 maps and lists are inside each other, or when one of them throws while it is read.
          */
-        public fun metadata(value: Map<String, Any?>?): Builder = apply { metadata = jsonSafeMetadata(value) }
+        public fun metadata(value: Map<String, Any?>?): Builder = apply {
+            metadata = value?.let(::linkMetadata)
+            hasBadMetadata = value != null && metadata == null
+        }
 
-        /** The app the link belongs to. Default: the account's first app. */
+        /** The app the link belongs to. Default: this app, or the account's first one when AdTo does not know this app. */
         public fun appId(value: String?): Builder = apply { appId = value }
 
         /** The route to open in the iOS app, such as `products/42`. */

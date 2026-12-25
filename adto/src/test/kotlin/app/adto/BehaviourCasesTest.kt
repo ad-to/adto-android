@@ -8,11 +8,9 @@ import app.adto.device.Store
 import app.adto.device.StoreReferrer
 import app.adto.internal.IsoTime
 import app.adto.internal.Json
-import app.adto.internal.LinkPipeline
 import app.adto.internal.ReadResult
 import app.adto.internal.Storage
 import app.adto.internal.TransportFailure
-import app.adto.internal.Wiring
 import app.adto.internal.asObject
 import app.adto.internal.settingsOwner
 import app.adto.testing.BehaviourCase
@@ -26,7 +24,6 @@ import app.adto.testing.Fixtures
 import app.adto.testing.FormatError
 import app.adto.testing.Harness
 import app.adto.testing.JsonObject
-import app.adto.testing.SmallLinkReports
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Test
@@ -43,68 +40,20 @@ import org.robolectric.annotation.Config
 class BehaviourCasesTest {
     private val file = BehaviourFile(Fixtures.text("behaviour/behaviour-cases.json"))
 
-    private fun ids(text: String) = text.trim().split(Regex("\\s+"))
-
-    /** What has to be built before a case can pass. A case that passes has to leave the list. */
-    private val waiting = listOf(
-        "what the stores know about the install" to """
-            consent-no-and-yes-during-referrer-read referrer-with-the-install referrer-click-beats-none
-            referrer-sent-then-click referrer-five-later-reads referrer-late-first-one referrer-after-the-install
-            referrer-claim-offline referrer-replayed-registration
-        """,
-        "links and their reports" to """
-            link-launch-delivered-twice link-waits-for-first-listener link-expires-after-60-seconds link-newest-waits
-            link-delivered-in-order link-same-url-again link-slow-details link-parked-before-consent link-inside-the-app
-            link-read-by-the-app clock-refused-link consent-no-then-yes event-names-the-last-open early-link
-            early-initial-link consent-config-off-then-yes
-        """,
-        "links and their reports, and what the stores know about the install" to """
-            link-does-not-hold-the-start
-        """,
-    ).flatMap { (needs, cases) -> ids(cases).map { it to needs } }.toMap()
-
-    /** Of those that wait: they pass when the reports of a link are the smallest ones. */
-    private val passWithTestReports = ids(
-        """
-            link-launch-delivered-twice link-waits-for-first-listener link-expires-after-60-seconds link-newest-waits
-            link-delivered-in-order link-same-url-again link-slow-details link-parked-before-consent link-inside-the-app
-            link-read-by-the-app clock-refused-link early-link early-initial-link consent-no-then-yes
-            event-names-the-last-open consent-config-off-then-yes
-        """,
-    )
-
     /** What went wrong, or null. */
-    private fun run(case: BehaviourCase, wiring: Wiring): String? = try {
-        BehaviourRun(file, case, wiring).run()
+    private fun run(case: BehaviourCase): String? = try {
+        BehaviourRun(file, case).run()
         null
     } catch (e: CaseFailure) {
         e.message
     }
 
     @Test
-    fun `every case for Android passes, or is known to wait for a part that is not built`() {
+    fun `every case for Android passes`() {
         val (mine, others) = file.cases.partition { "android" in it.platforms }
         others.forEach { println("not for Android: ${it.id}") }
-        val problems = (waiting.keys - mine.map { it.id }.toSet()).map { "$it: there is no such case" }.toMutableList()
-        for (case in mine) {
-            val failure = run(case, Wiring())
-            val needs = waiting[case.id]
-            when {
-                needs == null && failure != null -> problems += "${case.id}: $failure"
-                needs != null && failure == null -> problems += "${case.id}: passes. Take it off the list of those that wait for $needs"
-                needs != null -> println("waits for $needs: ${case.id}")
-            }
-        }
-        println("${mine.size - waiting.size} of ${mine.size} cases pass")
-        assertEquals("", problems.joinToString("\n"))
-    }
-
-    @Test
-    fun `cases about links pass with the smallest reports`() {
-        assertEquals("built by now: take them off", emptySet<String>(), passWithTestReports.toSet() - waiting.keys)
-        val wiring = Wiring(links = { LinkPipeline(it, SmallLinkReports(it)) })
-        val problems = file.cases.filter { it.id in passWithTestReports }.mapNotNull { case -> run(case, wiring)?.let { "${case.id}: $it" } }
-        assertEquals("", problems.joinToString("\n"))
+        assertEquals("", mine.mapNotNull { case -> run(case)?.let { "${case.id}: $it" } }.joinToString("\n"))
+        println("${mine.size} cases pass")
     }
 
     @Test
@@ -123,7 +72,7 @@ class BehaviourCasesTest {
 }
 
 /** One case, from an empty phone on. */
-private class BehaviourRun(private val file: BehaviourFile, private val case: BehaviourCase, wiring: Wiring) {
+private class BehaviourRun(private val file: BehaviourFile, private val case: BehaviourCase) {
     private class Sent(val request: FakeTransport.Sent) {
         val send = "$request"
         val body = request.text.ifEmpty { null }?.let(Json::read)
@@ -144,7 +93,7 @@ private class BehaviourRun(private val file: BehaviourFile, private val case: Be
     /** A call the app made: its name, whether it must fail, and its error once it has ended. */
     private class Call(val name: String, val fails: Boolean, val ended: () -> Boolean, val error: () -> Throwable?)
 
-    private val h = Harness(wiring)
+    private val h = Harness()
     private val matcher = BehaviourMatcher()
     private val now get() = h.clock.wallMs()
 

@@ -50,19 +50,42 @@ internal fun jsonSafeMetadata(metadata: Map<*, *>?): Map<String, Any?>? =
  * already, so the queue drops the event. [TOO_MUCH_DATA] when it is small as
  * text, but takes too many steps: parts that are left out can do that.
  */
-internal fun eventMetadata(metadata: Map<*, *>?): Map<String, Any?>? =
+internal fun eventMetadata(metadata: Map<*, *>?): Map<String, Any?>? = try {
     copyOf(metadata, EventQueue.MAX_EVENT_BYTES.toLong(), MAX_STEPS)
+} catch (_: GivenUp) {
+    TOO_MUCH_DATA
+}
 
-private fun copyOf(metadata: Map<*, *>?, maxBytes: Long, maxSteps: Long): Map<String, Any?>? {
+/** The server takes no larger request for a link. */
+internal const val MAX_LINK_BYTES = 1024 * 1024
+
+/**
+ * The same for the data of a link, which stays with the link, so it is never
+ * cut: null when it is too large to copy, has more than [MAX_DEPTH] maps and
+ * lists inside each other, contains itself, or fails while it is read. Whether
+ * the server takes what is left is only known for the whole link.
+ */
+internal fun linkMetadata(metadata: Map<*, *>): Map<String, Any?>? = try {
+    copyOf(metadata, MAX_LINK_BYTES.toLong(), maxSteps = Long.MAX_VALUE, whole = true)
+} catch (_: GivenUp) {
+    null
+}
+
+/** Ends a copy at once, wherever it is. */
+private class GivenUp : Exception()
+
+private fun copyOf(metadata: Map<*, *>?, maxBytes: Long, maxSteps: Long, whole: Boolean = false): Map<String, Any?>? {
     if (metadata == null) return null
-    val copying = MetadataCopy(maxBytes, maxSteps)
-    val safe = copying.copy(metadata)
-    if (copying.gaveUp) return TOO_MUCH_DATA
+    val safe = MetadataCopy(maxBytes, maxSteps, whole).copy(metadata)
     @Suppress("UNCHECKED_CAST")
     return if (safe === OMIT) emptyMap() else safe as Map<String, Any?>
 }
 
-private class MetadataCopy(private val maxBytes: Long, private val maxSteps: Long) {
+/** Throws [GivenUp] after [maxSteps], and with [whole] also where it would leave out a map or list, or a part of one. */
+private class MetadataCopy(private val maxBytes: Long, private val maxSteps: Long, private val whole: Boolean) {
+    /** Two characters for each, at least. */
+    private val maxItems = if (whole) maxBytes / 2 else MAX_ITEMS.toLong()
+
     /** The maps and lists around the current value. */
     private val path = IdentityHashMap<Any, Unit>()
 
@@ -72,12 +95,12 @@ private class MetadataCopy(private val maxBytes: Long, private val maxSteps: Lon
     /** Every value that was read, also of what is left out, and [FAILURE_STEPS] for each failure. Unlike [bytes] it is never set back. */
     private var steps = 0L
 
-    val gaveUp: Boolean get() = steps > maxSteps
-
-    private val isOver: Boolean get() = bytes > maxBytes || gaveUp
+    private fun count(more: Int = 1) {
+        steps += more
+        if (steps > maxSteps) throw GivenUp()
+    }
 
     fun copy(value: Any?): Any? {
-        if (gaveUp) return OMIT
         val safe = convert(value)
         // A text with its quotes. Anything else is a character at least: of a map or list it is one of the brackets.
         if (safe !== OMIT) bytes += if (safe is String) safe.length + 2 else 1
@@ -102,27 +125,33 @@ private class MetadataCopy(private val maxBytes: Long, private val maxSteps: Lon
 
     /** The same value may stand in two places, but not inside itself. */
     private inline fun inside(value: Any, copy: () -> Any): Any {
-        if (path.size >= MAX_DEPTH || path.containsKey(value)) return OMIT
+        if (path.size >= MAX_DEPTH || path.containsKey(value)) return leaveOut()
         path[value] = Unit
         val before = bytes
         return try {
             copy()
+        } catch (e: GivenUp) {
+            throw e
         } catch (_: Exception) {
             // The app's own collection failed, or changed while it was read.
             bytes = before
-            steps += FAILURE_STEPS
-            OMIT
+            count(FAILURE_STEPS)
+            leaveOut()
         } finally {
             path.remove(value)
         }
     }
 
-    // Both read the app's collection to its end first: what is left out must not count.
+    private fun leaveOut(): Any = if (whole) throw GivenUp() else OMIT
+
+    private fun isFull(): Boolean = bytes > maxBytes && (!whole || throw GivenUp())
+
+    // Both read the app's collection to its end first: what is left out must not count as text.
 
     private fun copyMap(map: Map<*, *>): Any {
         val given = LinkedHashMap<String, Any?>()
         for ((key, value) in map) {
-            steps++
+            count()
             when (key) {
                 is String -> given[key] = value
                 is Number, is Boolean -> given[key.toString()] = value
@@ -130,7 +159,7 @@ private class MetadataCopy(private val maxBytes: Long, private val maxSteps: Lon
         }
         val copy = LinkedHashMap<String, Any?>()
         for ((name, value) in given) {
-            if (isOver) break
+            if (isFull()) break
             val safe = copy(value)
             if (safe === OMIT) continue
             copy[name] = safe
@@ -143,14 +172,14 @@ private class MetadataCopy(private val maxBytes: Long, private val maxSteps: Lon
     private fun copyList(items: Iterable<*>): Any {
         val given = ArrayList<Any?>()
         for (item in items) {
-            steps++
+            count()
             // A lazy one may never end.
-            if (given.size >= MAX_ITEMS) return OMIT
+            if (given.size >= maxItems) return leaveOut()
             given += item
         }
         val copy = ArrayList<Any?>()
         for (item in given) {
-            if (isOver) break
+            if (isFull()) break
             copy += copy(item).takeIf { it !== OMIT }
             // A comma or the other bracket.
             bytes++
