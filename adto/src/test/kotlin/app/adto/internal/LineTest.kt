@@ -1,6 +1,7 @@
 package app.adto.internal
 
 import app.adto.Adto
+import app.adto.AdtoCallback
 import app.adto.AdtoCompletion
 import app.adto.AdtoError
 import app.adto.AdtoInstall
@@ -20,6 +21,7 @@ import java.util.concurrent.CopyOnWriteArraySet
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.CyclicBarrier
 import java.util.concurrent.Executor
+import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 import kotlin.coroutines.CoroutineContext
@@ -56,8 +58,9 @@ class LineTest {
         wiring: Wiring = Wiring(),
         line: CoroutineDispatcher = DispatcherLine.thread(),
         jobs: CoroutineDispatcher = Dispatchers.IO,
+        main: Executor = Executor { it.run() },
     ): Sdk {
-        val sdk = Sdk(Executor { it.run() }, log) { _, _ ->
+        val sdk = Sdk(main, log) { _, _ ->
             val clock = FakeClock(TestCoroutineScheduler())
             Parts(FakeDevice(), clock, log, FakeStorage(), FakeTransport(clock), line, jobs, wiring)
         }
@@ -196,6 +199,37 @@ class LineTest {
         assertEquals((0 until 200).map { "$it" }, heard.filter { "link" !in it })
         assertEquals((0 until 200).map { "link $it" }, heard.filter { "link" in it })
         assertFalse("the app's code was on the line", line in threads)
+    }
+
+    @Test
+    fun `listeners and callbacks are called on the main thread`() {
+        val main = Executors.newSingleThreadExecutor()
+        val mainThread = main.submit<Thread> { Thread.currentThread() }.get()
+        val sdk = start(main = main)
+        val threads = CopyOnWriteArrayList<Pair<String, Thread>>()
+        val done = CountDownLatch(4)
+        fun heard(what: String) {
+            threads += what to Thread.currentThread()
+            done.countDown()
+        }
+        Adto.addInstallListener { heard("install") }
+        Adto.addLinkClickListener { heard("link") }
+        sdk.post {
+            it.deliver(AdtoInstall(matched = false, type = "organic"))
+            it.linkListeners.tell(AdtoLinkClick("https://demo.adto.app/x", "x", "demo", Date(0)))
+        }
+        Adto.setEnabled(false, object : AdtoCompletion {
+            override fun onComplete() = heard("completion")
+            override fun onError(error: AdtoError) = Unit
+        })
+        Adto.isEnabled(object : AdtoCallback<Any> {
+            override fun onSuccess(value: Any) = heard("callback")
+            override fun onError(error: AdtoError) = Unit
+        })
+        assertTrue(done.await(5, TimeUnit.SECONDS))
+        main.shutdown()
+        assertEquals(listOf("callback", "completion", "install", "link"), threads.map { it.first }.sorted())
+        assertEquals(listOf(mainThread), threads.map { it.second }.distinct())
     }
 
     @Test
