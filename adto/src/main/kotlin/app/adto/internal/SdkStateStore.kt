@@ -198,18 +198,19 @@ internal class SdkStateStore(
 
     // --- everything else ---
 
-    /** [identifyKey]: the values of the `identify` that was queued with it. Nothing under a no. */
+    /**
+     * [identifyKey]: the values of the `identify` that was queued with it. Nothing
+     * under a no. A logout (null) that cannot be saved is noted beside the file,
+     * or the customer would be back at the next start.
+     */
     fun setCustomer(customerId: String?, identifyKey: String?) {
         if (denied) return
         this.customerId = customerId
         lastIdentify = identifyKey
-        save()
+        if (!save() && customerId == null) noteLogout()
     }
 
-    /**
-     * A logout while the choice is [unreadable]: the state file is left as it is,
-     * and a file beside it says that its customer is gone.
-     */
+    /** For a logout while the choice is [unreadable] too: the state file stays as it is, and one beside it says that its customer is gone. */
     fun noteLogout() {
         loggedOut = true
         mark()
@@ -243,13 +244,15 @@ internal class SdkStateStore(
 
     // --- disk ---
 
-    private fun save() {
+    private fun save(): Boolean {
         // The file may hold a no.
-        if (unreadable) return
-        try {
+        if (unreadable) return false
+        return try {
             write()
+            true
         } catch (e: Exception) {
             log.debug { "The state could not be saved: $e" }
+            false
         }
     }
 

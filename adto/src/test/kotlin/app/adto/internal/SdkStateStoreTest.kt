@@ -176,4 +176,29 @@ class SdkStateStoreTest {
         storage.failReads.clear()
         assertNull("the next process knows it", store().customerId)
     }
+
+    @Test
+    fun `a customer who signs in after a logout that the disk did not take is kept`() {
+        store().run {
+            setCustomer("customer-1", identifyKey = "1")
+            storage.failWrites += StateFile.SDK_STATE
+            setCustomer(null, identifyKey = null)
+            storage.failWrites.clear()
+            setCustomer("customer-2", identifyKey = "2")
+        }
+        assertNull(storage.text(StateFile.LOGOUT))
+        assertEquals("customer-2", store().customerId)
+    }
+
+    @Test
+    fun `an identify that the disk did not take is no logout`() {
+        store().run {
+            setCustomer("customer-1", identifyKey = "1")
+            storage.failWrites += StateFile.SDK_STATE
+            setCustomer("customer-1", identifyKey = "2")
+        }
+        storage.failWrites.clear()
+        assertNull(storage.text(StateFile.LOGOUT))
+        assertEquals("customer-1", store().customerId)
+    }
 }

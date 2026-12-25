@@ -466,6 +466,22 @@ class ConsentStorageTests {
     }
 
     @Test
+    fun `a logout that the disk does not take still counts at the next start`() {
+        leave(savedCustomer)
+        launch()
+        h.storage.failWrites += StateFile.SDK_STATE
+        h.now { Adto.logout() }
+        assertNull(customerId)
+        assertTrue("old-customer" in state!!)
+        h.storage.failWrites.clear()
+        launch()
+        assertTrue(enabled())
+        assertNull(customerId)
+        assertFalse("old-customer" in state!!)
+        assertNull(marker)
+    }
+
+    @Test
     fun `a customer who signs in after a new answer is kept`() {
         h.storage.put(StateFile.SDK_STATE, savedCustomer)
         lock()
