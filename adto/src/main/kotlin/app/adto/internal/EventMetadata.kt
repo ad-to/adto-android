@@ -32,14 +32,35 @@ internal fun jsonSafeMetadata(metadata: Map<*, *>?): Map<String, Any?>? = copyOf
  */
 internal fun eventMetadata(metadata: Map<*, *>?): Map<String, Any?>? = copyOf(metadata, EventQueue.MAX_EVENT_BYTES.toLong())
 
-private fun copyOf(metadata: Map<*, *>?, maxBytes: Long): Map<String, Any?>? {
+/** The server takes no larger request for a link. */
+internal const val MAX_LINK_BYTES = 1024 * 1024
+
+/**
+ * The same for the data of a link, which stays with the link, so it is never
+ * cut: null when it is too large to copy, has more than [MAX_DEPTH] maps and
+ * lists inside each other, or contains itself. Whether the server takes what is
+ * left is only known for the whole link.
+ */
+internal fun linkMetadata(metadata: Map<*, *>): Map<String, Any?>? = try {
+    copyOf(metadata, MAX_LINK_BYTES.toLong(), whole = true)
+} catch (_: TooLarge) {
+    null
+}
+
+private class TooLarge : Exception()
+
+private fun copyOf(metadata: Map<*, *>?, maxBytes: Long, whole: Boolean = false): Map<String, Any?>? {
     if (metadata == null) return null
-    val safe = MetadataCopy(maxBytes).copy(metadata)
+    val safe = MetadataCopy(maxBytes, whole).copy(metadata)
     @Suppress("UNCHECKED_CAST")
     return if (safe === OMIT) emptyMap() else safe as Map<String, Any?>
 }
 
-private class MetadataCopy(private val maxBytes: Long) {
+/** [whole]: it throws [TooLarge] where it would leave out or cut something because of its size. */
+private class MetadataCopy(private val maxBytes: Long, private val whole: Boolean) {
+    /** Two characters for each, at least. */
+    private val maxItems = if (whole) maxBytes / 2 else MAX_ITEMS.toLong()
+
     /** The maps and lists around the current value. */
     private val path = IdentityHashMap<Any, Unit>()
 
@@ -71,11 +92,13 @@ private class MetadataCopy(private val maxBytes: Long) {
 
     /** The same value may stand in two places, but not inside itself. */
     private inline fun inside(value: Any, copy: () -> Any): Any {
-        if (path.size >= MAX_DEPTH || path.containsKey(value)) return OMIT
+        if (path.size >= MAX_DEPTH || path.containsKey(value)) return tooLarge()
         path[value] = Unit
         val before = bytes
         return try {
             copy()
+        } catch (e: TooLarge) {
+            throw e
         } catch (_: Exception) {
             // The app's own collection failed, or changed while it was read.
             bytes = before
@@ -84,6 +107,10 @@ private class MetadataCopy(private val maxBytes: Long) {
             path.remove(value)
         }
     }
+
+    private fun tooLarge(): Any = if (whole) throw TooLarge() else OMIT
+
+    private fun isFull(): Boolean = bytes > maxBytes && (!whole || throw TooLarge())
 
     // Both read the app's collection to its end first: what is left out must not count.
 
@@ -97,7 +124,7 @@ private class MetadataCopy(private val maxBytes: Long) {
         }
         val copy = LinkedHashMap<String, Any?>()
         for ((name, value) in given) {
-            if (bytes > maxBytes) break
+            if (isFull()) break
             val safe = copy(value)
             if (safe === OMIT) continue
             copy[name] = safe
@@ -111,12 +138,12 @@ private class MetadataCopy(private val maxBytes: Long) {
         val given = ArrayList<Any?>()
         for (item in items) {
             // A lazy one may never end.
-            if (given.size >= MAX_ITEMS) return OMIT
+            if (given.size >= maxItems) return tooLarge()
             given += item
         }
         val copy = ArrayList<Any?>()
         for (item in given) {
-            if (bytes > maxBytes) break
+            if (isFull()) break
             copy += copy(item).takeIf { it !== OMIT }
             // A comma or the other bracket.
             bytes++
