@@ -1,6 +1,8 @@
 package app.adto
 
 import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
 import android.os.Bundle
 import app.adto.device.StateFile
@@ -20,6 +22,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 /** What the SDK does before, at and after the first screen of a process. */
@@ -309,6 +312,23 @@ class StartTests {
         assertEquals(listOf("install foreground"), calls())
         activity.recreate()
         assertEquals("a rotation is no return and brings no link", emptyList<String>(), calls())
+    }
+
+    @Test
+    fun `an application inside wrappers is found, and without one the app is told`() {
+        /** Some apps and libraries wrap even the application. */
+        class Wrapper(base: Context) : ContextWrapper(base) {
+            override fun getApplicationContext() = this
+        }
+        Adto.initialize(Wrapper(Wrapper(RuntimeEnvironment.getApplication())), Harness.config().build())
+        assertEquals(emptyList<String>(), h.now { Adto.diagnostics() }.startErrors)
+        h.starts.open()
+        assertEquals(whole, calls() - "diagnostics")
+
+        h.end()
+        Adto.initialize(Wrapper(ContextWrapper(null)), Harness.config().build())
+        assertEquals(null, h.sdk.appStarts)
+        assertEquals(1, h.now { Adto.diagnostics() }.startErrors.count { it.startsWith("AdTo cannot see the app's screens") })
     }
 
     @Test

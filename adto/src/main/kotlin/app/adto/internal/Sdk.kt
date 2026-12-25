@@ -2,6 +2,7 @@ package app.adto.internal
 
 import android.app.Application
 import android.content.Context
+import android.content.ContextWrapper
 import app.adto.AdtoCallback
 import app.adto.AdtoConfig
 import app.adto.AdtoDiagnostics
@@ -79,12 +80,19 @@ internal class Sdk(
     private fun watchScreens(context: Context, starts: AppStarts) {
         // An application object that is still being made has no other above it.
         try {
-            starts.watch((context.applicationContext ?: context) as Application)
+            starts.watch(applicationOf(context.applicationContext ?: context))
             appStarts = starts
         } catch (e: Throwable) {
             log.debug { "$e" }
             startErrors.add("AdTo cannot see the app's screens, so it registers no install. Call Adto.initialize with the application.")
         }
+    }
+
+    /** Some apps wrap even their application. */
+    private tailrec fun applicationOf(context: Context?): Application = when (context) {
+        is Application -> context
+        is ContextWrapper -> applicationOf(context.baseContext)
+        else -> error("there is no application")
     }
 
     /** All there is to report before the start. */
