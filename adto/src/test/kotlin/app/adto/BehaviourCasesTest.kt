@@ -8,6 +8,7 @@ import app.adto.device.Store
 import app.adto.device.StoreReferrer
 import app.adto.internal.IsoTime
 import app.adto.internal.Json
+import app.adto.internal.LinkPipeline
 import app.adto.internal.ReadResult
 import app.adto.internal.Storage
 import app.adto.internal.TransportFailure
@@ -25,6 +26,9 @@ import app.adto.testing.Fixtures
 import app.adto.testing.FormatError
 import app.adto.testing.Harness
 import app.adto.testing.JsonObject
+import app.adto.testing.SmallInstall
+import app.adto.testing.SmallLinkReports
+import app.adto.testing.SmallTelemetry
 import app.adto.testing.WorkingSlots
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
@@ -94,6 +98,15 @@ class BehaviourCasesTest {
         """,
     )
 
+    /** Of those that wait: they pass when the reports of a link are the smallest ones. */
+    private val passWithTestReports = ids(
+        """
+            link-launch-delivered-twice link-waits-for-first-listener link-expires-after-60-seconds link-newest-waits
+            link-delivered-in-order link-same-url-again link-slow-details link-parked-before-consent link-inside-the-app
+            link-read-by-the-app clock-refused-link early-link early-initial-link consent-no-then-yes
+        """,
+    )
+
     /** What went wrong, or null. */
     private fun run(case: BehaviourCase, wiring: Wiring): String? = try {
         BehaviourRun(file, case, wiring).run()
@@ -124,6 +137,14 @@ class BehaviourCasesTest {
     fun `cases about consent, the queue and the clock pass with the smallest slots`() {
         assertEquals("built by now: take them off", emptySet<String>(), passWithTestSlots.toSet() - waiting.keys)
         val problems = file.cases.filter { it.id in passWithTestSlots }.mapNotNull { case -> run(case, WorkingSlots.wiring)?.let { "${case.id}: $it" } }
+        assertEquals("", problems.joinToString("\n"))
+    }
+
+    @Test
+    fun `cases about links pass with the smallest reports`() {
+        assertEquals("built by now: take them off", emptySet<String>(), passWithTestReports.toSet() - waiting.keys)
+        val wiring = Wiring(install = ::SmallInstall, links = { LinkPipeline(it, SmallLinkReports(it)) }, telemetry = ::SmallTelemetry)
+        val problems = file.cases.filter { it.id in passWithTestReports }.mapNotNull { case -> run(case, wiring)?.let { "${case.id}: $it" } }
         assertEquals("", problems.joinToString("\n"))
     }
 
