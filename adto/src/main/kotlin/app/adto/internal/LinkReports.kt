@@ -39,7 +39,10 @@ internal class ServerLinkReports(private val core: Core) : LinkReports {
 
     private class Opened(val number: Long, val open: LastOpen?)
 
-    /** The opens that the server has not refused, by the number of their link. Events name the last one. */
+    /**
+     * The opens that events may name, by the number of their link: the last one, or one before it when the server
+     * refuses that. Nothing older than one that the server did not refuse.
+     */
     private val opens = mutableListOf<Opened>()
 
     override fun report(link: ArrivedLink, generation: Int) {
@@ -120,12 +123,14 @@ internal class ServerLinkReports(private val core: Core) : LinkReports {
             },
         )
         try {
-            core.api.report(request, generation)
+            // After a no the list is another one.
+            core.api.report(request, generation) ?: return
         } catch (e: AdtoError) {
             log.debug { "The open of a link was not taken: ${e.forLog}" }
             // A page of something in between says nothing about the link.
-            if (e.statusCode in NOT_LIVE && !isFromElsewhere(e)) core.save { forget(open) }
+            if (e.statusCode in NOT_LIVE && !isFromElsewhere(e)) return core.save { forget(open) }
         }
+        core.save { settled(open) }
     }
 
     // --- the link that events name ---
@@ -146,6 +151,13 @@ internal class ServerLinkReports(private val core: Core) : LinkReports {
     private fun forget(refused: LastOpen) {
         opens.removeAll { it.open === refused }
         core.state.undoLastOpen(refused, opens.lastOrNull()?.open)
+    }
+
+    /** The server will not refuse it any more, so no event will name an older one. */
+    private fun settled(open: LastOpen) {
+        // Not there after a no.
+        val place = opens.indexOfFirst { it.open === open }
+        repeat(place) { opens.removeAt(0) }
     }
 
     override suspend fun resolve(name: LinkName, timeoutMs: Long, generation: Int): AdtoLinkResolution? {
