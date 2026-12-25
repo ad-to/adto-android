@@ -123,6 +123,8 @@ internal class Telemetry(private val core: Core) : TelemetrySlot {
 
     /** The customer is forgotten at once. What is sent then still names them: each event has its own customer. */
     override fun logout(reply: Reply<Unit>) {
+        // The first screen of the next customer does not name it.
+        lastScreen = null
         if (state.unreadable) state.noteLogout() else state.setCustomer(null, identifyKey = null)
         flush(reply)
     }

@@ -209,6 +209,19 @@ class EventTests {
         assertNull(h.sentEvents.single()["metadata"])
     }
 
+    @Test
+    fun `a logout forgets the last screen`() {
+        open()
+        Adto.trackScreenView("account")
+        Adto.logout(null)
+        Adto.trackScreenView("welcome")
+        flush()
+        // The first one was the logout's.
+        flush()
+        assertEquals(listOf("account", "welcome"), names())
+        assertNull(h.sentEvents.last()["metadata"])
+    }
+
     // --- what every event names ---
 
     @Test
