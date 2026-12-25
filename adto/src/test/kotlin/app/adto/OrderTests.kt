@@ -2,11 +2,8 @@ package app.adto
 
 import app.adto.device.StateFile
 import app.adto.internal.Json
-import app.adto.internal.LinkPipeline
-import app.adto.internal.Wiring
 import app.adto.internal.asObject
 import app.adto.testing.Harness
-import app.adto.testing.SmallInstall
 import app.adto.testing.SmallLinkReports
 import app.adto.testing.listen
 import app.adto.testing.openWith
@@ -92,7 +89,6 @@ class OrderTests {
 
     @Test
     fun `the state keeps the choice, the install and the last open, whichever is written last`() {
-        h.wiring = Wiring(install = ::SmallInstall, links = { LinkPipeline(it, SmallLinkReports(it)) })
         h.transport.answer("/api/v1/app-installs", """{"install_id":"install-1"}""")
         h.start(Harness.config().enabled(false).build())
         h.openWith("https://demo.adto.app/spring")

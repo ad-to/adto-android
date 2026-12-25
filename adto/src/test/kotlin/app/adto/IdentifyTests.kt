@@ -2,11 +2,10 @@ package app.adto
 
 import app.adto.device.StateFile
 import app.adto.internal.Json
-import app.adto.internal.Wiring
 import app.adto.internal.string
 import app.adto.testing.Harness
-import app.adto.testing.SmallInstall
 import app.adto.testing.SmallLinks
+import app.adto.testing.installHarness
 import app.adto.testing.sentEvents
 import app.adto.testing.storedEvents
 import org.junit.Assert.assertEquals
@@ -24,7 +23,7 @@ import org.robolectric.annotation.Config
 class IdentifyTests {
     private var h = newHarness()
 
-    private fun newHarness() = Harness(Wiring(install = ::SmallInstall, links = ::SmallLinks))
+    private fun newHarness() = installHarness(links = ::SmallLinks)
 
     private val noChoice = Harness.config().enabled(false).build()
     private val events = "/api/v1/events"
@@ -388,7 +387,7 @@ class IdentifyTests {
             // One more is on its way to the line as the no comes.
             identify("A", gender = AdtoGender.MALE)
             setEnabled(false)
-            assertEquals(mapOf<String, Any?>("enabled" to false), saved())
+            assertEquals("nothing about the customer", setOf("enabled", "install_id", "ping_day"), saved().keys)
             if (newStart) openAgain()
             identify("A", gender = AdtoGender.FEMALE)
             setEnabled(true)

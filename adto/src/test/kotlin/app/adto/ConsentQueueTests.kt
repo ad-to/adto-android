@@ -9,8 +9,8 @@ import app.adto.internal.time
 import app.adto.testing.FakeTransport
 import app.adto.testing.Harness
 import app.adto.testing.SmallInstall
-import app.adto.testing.SmallTelemetry
-import app.adto.testing.WorkingSlots
+import app.adto.testing.SmallLinks
+import app.adto.testing.installHarness
 import kotlinx.coroutines.awaitCancellation
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -25,7 +25,7 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class ConsentQueueTests {
-    private val h = Harness(WorkingSlots.wiring)
+    private val h = installHarness(links = ::SmallLinks)
     private val events = "/api/v1/events"
     private val asked = mutableListOf<String>()
 
@@ -97,7 +97,6 @@ class ConsentQueueTests {
                     override val installId = "install-9"
                 }
             },
-            telemetry = ::SmallTelemetry,
         )
         launch()
         Adto.trackEvent("x")
@@ -117,7 +116,6 @@ class ConsentQueueTests {
                     }
                 }
             },
-            telemetry = ::SmallTelemetry,
         )
         launch()
         Adto.trackEvent("x")
@@ -133,6 +131,8 @@ class ConsentQueueTests {
 
     @Test
     fun `a stuck read of the device id does not hold events up`() {
+        // A registration would wait for it too, and the events for that.
+        h.storage.put(StateFile.SDK_STATE, """{"install_id":"install-7"}""")
         h.device.hold("deviceId")
         launch()
         Adto.trackEvent("x")
@@ -154,7 +154,9 @@ class ConsentQueueTests {
 
     @Test
     fun `a batch that got through asks for the install that is missing or lost`() {
-        h.wiring = Wiring(install = { AskedInstall(it, asked) }, telemetry = ::SmallTelemetry)
+        h.wiring = Wiring(install = { AskedInstall(it, asked) })
+        // This registration gets no id.
+        h.transport.answer("/api/v1/app-installs", "{}")
         launch()
         Adto.trackEvent("x")
         flush()

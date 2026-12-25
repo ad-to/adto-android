@@ -4,6 +4,8 @@ import app.adto.device.StateFile
 import app.adto.internal.ClaimsSlot
 import app.adto.internal.Core
 import app.adto.internal.Json
+import app.adto.internal.LinkPipeline
+import app.adto.internal.LinkSlot
 import app.adto.internal.NoClaims
 import app.adto.internal.Wiring
 
@@ -14,9 +16,9 @@ internal const val PING = "/api/v1/device-ping"
 /** The id in the server's answer to a registration. */
 internal const val INSTALL_ID = "00000002-0000-4000-8000-000000000000"
 
-/** The SDK with its real registration, the smallest events beside it, and a server that takes every install. */
-internal fun installHarness(claims: (Core) -> ClaimsSlot = { NoClaims() }) =
-    Harness(Wiring(claims = claims, telemetry = ::SmallTelemetry)).apply {
+/** The SDK as it is, but for [links] and [claims], and a server that takes every install. */
+internal fun installHarness(links: (Core) -> LinkSlot = { LinkPipeline(it) }, claims: (Core) -> ClaimsSlot = { NoClaims() }) =
+    Harness(Wiring(claims = claims, links = links)).apply {
         transport.answer(INSTALLS, Fixtures.wire("install-verdict-organic"))
         transport.answer("/api/v1/sdk-config", Fixtures.wire("sdk-config"))
     }

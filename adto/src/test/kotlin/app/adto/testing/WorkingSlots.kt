@@ -1,20 +1,13 @@
 package app.adto.testing
 
-import app.adto.AdtoConversion
 import app.adto.AdtoLinkClick
-import app.adto.AdtoUser
 import app.adto.internal.ApiRequest
-import app.adto.internal.BatchOutcome
 import app.adto.internal.Cause
 import app.adto.internal.Core
-import app.adto.internal.EVENT_CLOCK_GAP
-import app.adto.internal.EventSender
-import app.adto.internal.IsoTime
 import app.adto.internal.LastOpen
 import app.adto.internal.LinkSource
 import app.adto.internal.NoInstall
 import app.adto.internal.NoLinks
-import app.adto.internal.NoTelemetry
 import app.adto.internal.Reply
 import app.adto.internal.Wiring
 import app.adto.internal.string
@@ -23,11 +16,11 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 /**
- * The least that an install, links and events do with Core, so that its rules
- * can be tested by what is sent, saved and heard.
+ * The least that an install and links do with Core, so that its rules can be
+ * tested by what is sent, saved and heard. The events are the real ones.
  */
 internal object WorkingSlots {
-    val wiring get() = Wiring(install = ::SmallInstall, links = ::SmallLinks, telemetry = ::SmallTelemetry)
+    val wiring get() = Wiring(install = ::SmallInstall, links = ::SmallLinks)
 }
 
 /** One registration for each start of the work, without a retry. */
@@ -103,39 +96,4 @@ internal class SmallLinks(private val core: Core) : NoLinks() {
     }
 
     private fun click(link: Arrived) = AdtoLinkClick(link.url, link.url.substringAfterLast('/'), "demo", Date(0))
-}
-
-/** Customers and events, on the real queue and the real state. */
-internal open class SmallTelemetry(private val core: Core) : NoTelemetry() {
-    private val sender = EventSender(core)
-
-    override fun identify(user: AdtoUser) {
-        if (core.denied) return
-        core.state.setCustomer(user.customerId, identifyKey = user.customerId.takeIf { core.enabled })
-        add(mapOf("type" to "identify", "customer_id" to user.customerId))
-    }
-
-    override fun trackEvent(name: String, data: Map<String, Any?>?) = add(mapOf("type" to "custom", "event_name" to name))
-
-    override fun trackScreenView(name: String, params: Map<String, Any?>?) = add(mapOf("type" to "screen_view", "event_name" to name))
-
-    override fun trackConversion(conversion: AdtoConversion) = add(mapOf("type" to "conversion", "revenue" to conversion.revenue))
-
-    private fun add(event: Map<String, Any?>) = core.events.add(
-        buildMap {
-            putAll(event)
-            core.state.customerId?.let { put("customer_id", it) }
-            put("client_timestamp", IsoTime.write(core.parts.clock.wallMs()))
-            core.serverClock.gapToRecordMs()?.let { put(EVENT_CLOCK_GAP, it) }
-        },
-    )
-
-    override fun logout(reply: Reply<Unit>) {
-        if (core.state.unreadable) core.state.noteLogout() else core.state.setCustomer(null, identifyKey = null)
-        flush(reply)
-    }
-
-    override fun flush(reply: Reply<Unit>) = core.events.flush { reply.success(Unit) }
-
-    override suspend fun sendBatch(batch: List<Map<String, Any?>>, generation: Int): BatchOutcome = sender.send(batch, generation)
 }
