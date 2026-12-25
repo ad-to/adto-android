@@ -133,6 +133,16 @@ class EventMetadataTest {
     }
 
     @Test
+    fun `a collection that throws counts as many values`() {
+        // Each failure takes as long as hundreds of values.
+        var failures = 0
+        val throwing = Iterable<Any> { failures++; error("bad value") }
+        assertSame(TOO_MUCH_DATA, eventMetadata(mapOf("ok" to 1, "x" to List(16_000) { throwing })))
+        assertTrue("$failures", failures in 1000..3000)
+        assertEquals("some of them lose nothing", mapOf("ok" to 1L), eventMetadata((1..1000).associate { "$it" to throwing } + ("ok" to 1)))
+    }
+
+    @Test
     fun `data that fits is copied whole, to the last byte`() {
         val throwing = Iterable<Any> { sequence { yield("x".repeat(40_000)); error("bad value") }.iterator() }
         val failsLate = listOf("x".repeat(20_000), object : CharSequence by "" {

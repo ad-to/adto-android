@@ -15,6 +15,13 @@ private const val MAX_ITEMS = 16 * 1024
 /** The steps that the data of one event may take. Many times what any event needs that can be sent. */
 private const val MAX_STEPS = 16L * EventQueue.MAX_EVENT_BYTES
 
+/**
+ * What a collection of the app that throws counts as. To make and catch the
+ * exception takes as long as hundreds of plain values, so data full of such
+ * collections would else hold up the app's call many times longer.
+ */
+private const val FAILURE_STEPS = 256
+
 /** For a value that cannot be sent. */
 private val OMIT = Any()
 
@@ -62,7 +69,7 @@ private class MetadataCopy(private val maxBytes: Long, private val maxSteps: Lon
     /** The text of the copy has at least this size. Never more than the real one, or an event that fits would be lost. */
     private var bytes = 0L
 
-    /** Every value that was read, also of what is left out. Unlike [bytes] it is never set back. */
+    /** Every value that was read, also of what is left out, and [FAILURE_STEPS] for each failure. Unlike [bytes] it is never set back. */
     private var steps = 0L
 
     val gaveUp: Boolean get() = steps > maxSteps
@@ -103,6 +110,7 @@ private class MetadataCopy(private val maxBytes: Long, private val maxSteps: Lon
         } catch (_: Exception) {
             // The app's own collection failed, or changed while it was read.
             bytes = before
+            steps += FAILURE_STEPS
             OMIT
         } finally {
             path.remove(value)
