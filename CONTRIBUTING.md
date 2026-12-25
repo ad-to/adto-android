@@ -72,12 +72,23 @@ folder, or its path in `FLUTTER_ADTO_REPO`.
   All tries of an install carry the same `install_attempt_id`, so the server counts one, also when an
   answer got lost. Never make a new one for a retry. The next try comes after a pause, when a connection
   is back, or at the next start, and tries stop after two weeks.
+- **Links.** `LinkEntry` reads the intents, on the main thread and in place, and posts what it found.
+  `LinkPipeline` numbers each link as it arrives, before anything waits, and gives the links to the
+  listeners in that order. What it sends goes through `LinkReports`, which sends nothing yet; the tests
+  use `SmallLinkReports`. No report can keep a link from the app: they are not waited for, and the
+  look at what a link is ends after 4 seconds. Links are reported in the order they came: one whose
+  account has to be looked up holds the later reports back, for 1.5 seconds at most. A link counts as
+  read by `getInitialLink` only when the caller really got it (`taken` in `Reply`).
+- **Customers and events** (`Telemetry`). An event is complete when it is stored, with the customer, the
+  last link and the session of that moment. `identify` saves the customer, then its event, then the values
+  that a repeat is compared with. So a process that ends in between names nobody wrongly, and sends the
+  event twice and not never. A logout forgets the customer before it sends.
 - **Slots** (`Slots.kt`) are the parts that `Core` calls without knowing their code. `Wiring` says
   which code fills each one.
 - **Seams** (`Seams.kt` and `Device`) are the way to the network, the clock, the disk and the phone. No
   test uses the real ones, except the tests of those.
-- **Tests** run the whole SDK through `Harness`. `WorkingSlots` stands in for the parts that a test is
-  not about. `installHarness()` has the real registration of the install instead.
+- **Tests** run the whole SDK through `Harness`. `WorkingSlots` stands in for an install and links
+  that a test is not about. `installHarness()` has the real parts, and a server that takes every install.
 
 ## Rules
 
@@ -90,6 +101,8 @@ folder, or its path in `FLUTTER_ADTO_REPO`.
 - **Names on the phone.** The state folder and its files keep their names forever. A changed name
   loses the install state of every app already out there.
 - **Never break the app.** A read that fails answers with nothing, and nothing blocks the main thread.
+  Java can give null where the type says it cannot, and nothing checks it (`-Xno-param-assertions`): a
+  public function that needs the value asks `orNull` first, and `JavaNullTest` calls it with null.
 - **Versions** are in `gradle/libs.versions.toml`, the SDK's own is in `gradle.properties`. Actions are
   pinned by commit.
 - A bug fix starts with a test that fails without it.

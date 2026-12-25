@@ -1,9 +1,11 @@
 package app.adto
 
+import app.adto.internal.orNull
+
 /** The settings the SDK starts with. */
 public class AdtoConfig private constructor(builder: Builder) {
     /** Without the spaces and line ends that copying can add. */
-    public val apiKey: String = builder.apiKey.trim()
+    public val apiKey: String = orNull(builder.apiKey)?.trim().orEmpty()
     public val enabled: Boolean = builder.enabled
     public val baseUrl: String? = builder.baseUrl
     public val linkRootDomain: String? = builder.linkRootDomain
@@ -64,11 +66,15 @@ public class AdtoConfig private constructor(builder: Builder) {
         public fun linkRootDomain(value: String?): Builder = apply { linkRootDomain = value }
 
         /**
-         * Your own link domains, such as `go.example.com`. The SDK also learns
-         * the active one from the server; named here, a link works before the
-         * first answer.
+         * Your own link domains, such as `go.example.com`. List them if you have
+         * any: the SDK also learns the active one from the server, but until it
+         * knows your account's settings, links on a domain that is not listed
+         * can be dropped.
          */
-        public fun linkDomains(value: List<String>): Builder = apply { linkDomains = value.toList() }
+        public fun linkDomains(value: List<String>): Builder = apply {
+            val given: List<String?>? = orNull(value)
+            linkDomains = given.orEmpty().filterNotNull()
+        }
 
         /**
          * Exactly what this build collects, whatever the dashboard says. Null,

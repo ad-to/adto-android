@@ -1,8 +1,6 @@
 package app.adto.internal
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class LinkFilterTest {
@@ -37,39 +35,5 @@ class LinkFilterTest {
         )) {
             assertEquals(url, false, isCallback(url))
         }
-    }
-}
-
-class LinkDeduperTest {
-    private val links = LinkDeduper()
-    private val url = "https://demo.adto.app/welcome"
-
-    @Test
-    fun `the launch link counts once in a process, a later tap on it again`() {
-        assertTrue(links.isNew(url, 0, launch = true))
-        assertFalse("delivered again at once", links.isNew(url, 1000))
-        assertFalse("asked for again much later", links.isNew(url, 1_800_000, launch = true))
-        assertTrue("tapped again an hour later", links.isNew(url, 3_600_000))
-    }
-
-    @Test
-    fun `the same link within ten seconds is one tap`() {
-        assertTrue(links.isNew(url, 0))
-        assertFalse(links.isNew(url, 10_000))
-        assertTrue("ten seconds from the first, not from the last", links.isNew(url, 10_001))
-        assertTrue("another link", links.isNew("$url/2", 10_001))
-    }
-
-    @Test
-    fun `a link that already arrived is not the launch link too`() {
-        assertTrue(links.isNew(url, 0))
-        repeat(100) { links.isNew("$url/$it", 0) }
-        assertFalse(links.isNew(url, 3_600_000, launch = true))
-    }
-
-    @Test
-    fun `a tap inside the app does not use up the launch link`() {
-        assertTrue(links.isNew(url, 0, inApp = true))
-        assertTrue(links.isNew(url, 3_600_000, launch = true))
     }
 }

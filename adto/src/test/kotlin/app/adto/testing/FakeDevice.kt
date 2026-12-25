@@ -70,10 +70,14 @@ internal class FakeDevice : Device {
     /** How long the suspending read of a name takes. */
     val delays = mutableMapOf<String, Long>()
 
+    /** What the suspending read of a name throws. */
+    val failures = mutableMapOf<String, Throwable>()
+
     private suspend fun <T> read(name: String, value: () -> T): T {
         reads += name
         delays[name]?.let { delay(it) }
         held[name]?.await()
+        failures[name]?.let { throw it }
         return value()
     }
 

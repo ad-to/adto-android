@@ -6,23 +6,25 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.objectweb.asm.ClassReader
 import org.objectweb.asm.Opcodes
+import org.objectweb.asm.Type
 import org.objectweb.asm.tree.ClassNode
 import org.objectweb.asm.tree.MethodInsnNode
 
-/** [JavaApiTest] is only a proof when it leaves nothing out. */
+/** [JavaApiTest] and [JavaNullTest] are only a proof when they leave nothing out. */
 class JavaApiCoverageTest {
     private fun read(name: String) = ClassNode().also { node ->
         javaClass.getResourceAsStream("/$name.class")!!.use { ClassReader(it).accept(node, ClassReader.SKIP_DEBUG) }
     }
 
-    @Test
-    fun `the Java test uses every call, every setting and every field of an error`() {
-        val used = File(JavaApiTest::class.java.protectionDomain!!.codeSource.location.toURI())
-            .resolve("app/adto").list()!!.filter { it.startsWith("JavaApiTest") }
-            .flatMap { read("app/adto/${it.removeSuffix(".class")}").methods }
-            .flatMap { it.instructions.toArray().toList() }
-            .filterIsInstance<MethodInsnNode>().map { "${it.owner}.${it.name}${it.desc}" }.toSet()
+    /** Every method that the test and its inner classes call. */
+    private fun usedBy(test: Class<*>) = File(test.protectionDomain!!.codeSource.location.toURI())
+        .resolve("app/adto").list()!!.filter { it.startsWith(test.simpleName) }
+        .flatMap { read("app/adto/${it.removeSuffix(".class")}").methods }
+        .flatMap { it.instructions.toArray().toList() }
+        .filterIsInstance<MethodInsnNode>().map { "${it.owner}.${it.name}${it.desc}" }.toSet()
 
+    @Test
+    fun `the Java tests use every call, every setting and every field of an error`() {
         val builders = listOf("AdtoConfig", "AdtoUser", "AdtoConversion", "AdtoLinkRequest").map { "app/adto/$it\$Builder" }
         val public = (listOf("app/adto/Adto", "app/adto/AdtoConfig", "app/adto/AdtoError") + builders).flatMap { owner ->
             read(owner).methods
@@ -33,6 +35,10 @@ class JavaApiCoverageTest {
         }
         assertTrue("$public", public.size > 60)
         // The constructor of an error is internal, which Java's own byte code cannot say.
-        assertEquals(emptyList<String>(), public.filter { it !in used && !it.startsWith("app/adto/AdtoError.<init>") })
+        val callable = public.filter { !it.startsWith("app/adto/AdtoError.<init>") }
+        assertEquals(emptyList<String>(), callable - usedBy(JavaApiTest::class.java))
+        val takeAnObject = callable.filter { Type.getArgumentTypes(it.substring(it.indexOf('('))).any { type -> type.sort == Type.OBJECT } }
+        assertTrue("$takeAnObject", takeAnObject.size > 50)
+        assertEquals(emptyList<String>(), takeAnObject - usedBy(JavaNullTest::class.java))
     }
 }

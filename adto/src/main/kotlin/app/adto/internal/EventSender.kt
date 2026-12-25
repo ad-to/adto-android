@@ -9,7 +9,7 @@ internal class EventSender(private val core: Core) {
         // The first events should name the install. A registration that runs now gets some time for that, but one
         // that never ends must not hold up all events.
         val install = core.line.run { if (it.collecting && it.installId == null) it.install else null }
-        // Then its try may still be running, and a second one beside it could register twice.
+        // Then its try may still be running, so there is nothing to try again.
         var installIsStuck = false
         if (install != null) {
             core.untilOptOut(generation) {
@@ -68,13 +68,4 @@ internal class EventSender(private val core: Core) {
         /** Without it the batch still names the install, so events do not wait long for a phone that is stuck. */
         const val DEVICE_ID_WAIT_MS = 1500L
     }
-}
-
-/** Sends what is stored. Customers and events themselves are not built yet. */
-internal class StoredEvents(private val core: Core) : NoTelemetry() {
-    private val sender = EventSender(core)
-
-    override fun flush(reply: Reply<Unit>) = core.events.flush { reply.success(Unit) }
-
-    override suspend fun sendBatch(batch: List<Map<String, Any?>>, generation: Int) = sender.send(batch, generation)
 }

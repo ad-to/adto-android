@@ -285,7 +285,7 @@ class ConsentQueueTests {
     }
 
     @Test
-    fun `stored events go out though nothing else about events is built`() {
+    fun `stored events go out though no install is registered`() {
         h.wiring = Wiring()
         h.storage.put(StateFile.EVENT_QUEUE, """{"type":"custom","event_name":"old","client_event_id":"old-1"}""" + "\n")
         launch()

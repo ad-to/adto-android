@@ -8,6 +8,7 @@ import app.adto.device.Store
 import app.adto.device.StoreReferrer
 import app.adto.internal.IsoTime
 import app.adto.internal.Json
+import app.adto.internal.LinkPipeline
 import app.adto.internal.ReadResult
 import app.adto.internal.Storage
 import app.adto.internal.TransportFailure
@@ -25,8 +26,7 @@ import app.adto.testing.Fixtures
 import app.adto.testing.FormatError
 import app.adto.testing.Harness
 import app.adto.testing.JsonObject
-import app.adto.testing.SmallLinks
-import app.adto.testing.SmallTelemetry
+import app.adto.testing.SmallLinkReports
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Test
@@ -52,35 +52,24 @@ class BehaviourCasesTest {
             referrer-sent-then-click referrer-five-later-reads referrer-late-first-one referrer-after-the-install
             referrer-claim-offline referrer-replayed-registration
         """,
-        "customers and events" to """
-            consent-no-while-batch-waits early-events early-calls-same-turn install-lost-by-server
-            event-waits-for-the-install background-first-start background-start-then-closed background-start-installed
-            consent-no-clears-and-lasts consent-no-not-saved consent-unreadable-yes consent-unreadable-logout
-            install-lost-across-a-no identify-repeat identify-gender identify-unknown-method identify-logout
-            identify-before-consent identify-logout-not-awaited event-resend event-503-kept-400-dropped event-seven-days
-            event-twenty-at-once event-during-a-batch event-no-and-yes-during-a-batch event-amount-not-a-number
-            clock-learned clock-refused-batch clock-small-gap
-        """,
         "links and their reports" to """
             link-launch-delivered-twice link-waits-for-first-listener link-expires-after-60-seconds link-newest-waits
             link-delivered-in-order link-same-url-again link-slow-details link-parked-before-consent link-inside-the-app
-            link-read-by-the-app clock-refused-link
-            early-link early-initial-link link-does-not-hold-the-start
+            link-read-by-the-app clock-refused-link consent-no-then-yes event-names-the-last-open early-link
+            early-initial-link consent-config-off-then-yes
         """,
-        "links and their reports, and customers and events" to """
-            consent-no-then-yes event-names-the-last-open consent-config-off-then-yes
+        "links and their reports, and what the stores know about the install" to """
+            link-does-not-hold-the-start
         """,
     ).flatMap { (needs, cases) -> ids(cases).map { it to needs } }.toMap()
 
-    /** Of those that wait: they pass with [SmallLinks] and [SmallTelemetry] in the place of what is not built. */
-    private val passWithTestSlots = ids(
+    /** Of those that wait: they pass when the reports of a link are the smallest ones. */
+    private val passWithTestReports = ids(
         """
-            consent-no-clears-and-lasts consent-no-not-saved consent-unreadable-logout
-            early-calls-same-turn install-lost-across-a-no identify-logout identify-logout-not-awaited event-resend
-            event-503-kept-400-dropped event-seven-days event-twenty-at-once event-during-a-batch
-            event-no-and-yes-during-a-batch event-waits-for-the-install clock-learned clock-refused-batch clock-small-gap
-            consent-no-while-batch-waits early-events install-lost-by-server background-first-start
-            background-start-then-closed background-start-installed
+            link-launch-delivered-twice link-waits-for-first-listener link-expires-after-60-seconds link-newest-waits
+            link-delivered-in-order link-same-url-again link-slow-details link-parked-before-consent link-inside-the-app
+            link-read-by-the-app clock-refused-link early-link early-initial-link consent-no-then-yes
+            event-names-the-last-open consent-config-off-then-yes
         """,
     )
 
@@ -111,11 +100,10 @@ class BehaviourCasesTest {
     }
 
     @Test
-    fun `cases about consent, the queue, the clock and the install pass with the smallest slots`() {
-        assertEquals("built by now: take them off", emptySet<String>(), passWithTestSlots.toSet() - waiting.keys)
-        val problems = file.cases.filter { it.id in passWithTestSlots }.mapNotNull { case ->
-            run(case, Wiring(links = ::SmallLinks, telemetry = ::SmallTelemetry))?.let { "${case.id}: $it" }
-        }
+    fun `cases about links pass with the smallest reports`() {
+        assertEquals("built by now: take them off", emptySet<String>(), passWithTestReports.toSet() - waiting.keys)
+        val wiring = Wiring(links = { LinkPipeline(it, SmallLinkReports(it)) })
+        val problems = file.cases.filter { it.id in passWithTestReports }.mapNotNull { case -> run(case, wiring)?.let { "${case.id}: $it" } }
         assertEquals("", problems.joinToString("\n"))
     }
 
