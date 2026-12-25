@@ -28,7 +28,7 @@ internal class Core(
 ) {
     val jobs = CoroutineScope(
         SupervisorJob() + parts.jobDispatcher +
-            CoroutineExceptionHandler { _, e -> parts.log.warn("Work inside the SDK failed: $e") },
+            CoroutineExceptionHandler { _, e -> parts.log.warn("Work inside the SDK failed: ${e.javaClass.simpleName}") },
     )
     val scheduler: Scheduler = JobScheduler(jobs, line)
 

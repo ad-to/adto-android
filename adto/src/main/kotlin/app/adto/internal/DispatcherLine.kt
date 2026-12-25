@@ -29,7 +29,7 @@ internal class DispatcherLine(
             try {
                 command(core)
             } catch (e: Throwable) {
-                log.warn("A step inside the SDK failed: $e")
+                log.warn("A step inside the SDK failed: ${e.javaClass.simpleName}")
                 failed(e)
             }
         }
@@ -37,7 +37,7 @@ internal class DispatcherLine(
             dispatcher.dispatch(EmptyCoroutineContext, task)
         } catch (e: Throwable) {
             // The phone has no thread left for the line.
-            log.warn("The SDK could not start its work: $e")
+            log.warn("The SDK could not start its work: ${e.javaClass.simpleName}")
             failed(e)
         }
     }
