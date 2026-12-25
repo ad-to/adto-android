@@ -121,8 +121,10 @@ internal class InstallStateStore(private val storage: Storage, private val clock
 
     /**
      * What is saved for this install. Changes no file. One that is damaged, that
-     * cannot be read, or that came here from another phone counts as none: a
-     * second registration does no harm, a missing one does.
+     * cannot be read, or that came here from another phone counts as none, so the
+     * install is registered again. The server knows the phone by its device id.
+     * Without one, when the app does not let the SDK collect it, the server counts
+     * a second install. That is still better than one that is missing.
      */
     fun load(firstInstallTime: Long?): InstallState? {
         if (firstInstallTime != null) this.firstInstallTime = firstInstallTime
