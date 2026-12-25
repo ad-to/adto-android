@@ -109,7 +109,7 @@ internal class LinkPipeline(
 
     private class Held(val click: AdtoLinkClick, val sinceMs: Long)
 
-    /** The newest click that nobody listened for. */
+    /** The newest click that nobody listened for. Kept while it is [readByApp], for when every reader turns out to be cancelled. */
     private var held: Held? = null
 
     private var launchKnown = false
@@ -119,9 +119,6 @@ internal class LinkPipeline(
     /** The app has it from `getInitialLink`, so many times. */
     private var readByApp: AdtoLinkClick? = null
     private var readers = 0
-
-    /** Would be [held] if nobody had read it, for when every reader turns out to be cancelled. */
-    private var lent: Held? = null
 
     // --- the way in ---
 
@@ -306,9 +303,7 @@ internal class LinkPipeline(
         val listeners = core.linkListeners.now
         if (listeners.isEmpty() && (link.inApp || link.number < newestArrival)) return
         passArrival(link.number)
-        if (listeners.isNotEmpty()) return listeners.forEach { it.tell(click) }
-        val waiting = Held(click, clock.monoMs())
-        if (click === readByApp) lent = waiting else held = waiting
+        if (listeners.isEmpty()) held = Held(click, clock.monoMs()) else listeners.forEach { it.tell(click) }
     }
 
     /** The app got link [number], or it is held: nothing older is held on. */
@@ -316,13 +311,12 @@ internal class LinkPipeline(
         if (number <= newestArrival) return
         newestArrival = number
         held = null
-        lent = null
     }
 
     override fun listenerAdded(listener: Listeners.Listener<AdtoLinkClick>) {
         // Cancelled already: the click waits for the next one.
         if (listener !in core.linkListeners) return
-        val held = held ?: return
+        val held = held?.takeUnless { it.click === readByApp } ?: return
         this.held = null
         if (clock.monoMs() - held.sinceMs < HOLD_MS) listener.tell(held.click)
     }
@@ -364,19 +358,16 @@ internal class LinkPipeline(
     private fun launchIsRead(link: ArrivedLink, click: AdtoLinkClick) {
         readByApp = click
         readers++
-        if (held?.click === click) {
-            lent = held
-            held = null
-        }
+        // The same address again is the same click, under a newer number.
+        val same = held?.takeIf { it.click === click }
         passArrival(link.number)
+        if (same != null) held = same
     }
 
     /** One caller was cancelled before it had the link. When no other has it, it goes to the listeners after all. */
     private fun launchWasLost() {
         if (--readers > 0) return
         readByApp = null
-        held = lent ?: return
-        lent = null
         core.linkListeners.now.forEach(::listenerAdded)
     }
 
