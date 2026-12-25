@@ -128,6 +128,9 @@ internal class ApiClient(
 /** For an answer from something between the phone and AdTo, such as the login page of a Wi-Fi network. */
 internal fun notFromAdto(request: ApiRequest) = AdtoError(AdtoError.Type.NETWORK, "${request.failure}: the answer is not from AdTo")
 
+/** An answer of something in between, such as the login page of a Wi-Fi network, is none. */
+internal fun ApiAnswer.fromAdto(request: ApiRequest): ApiAnswer = if (isFromAdto) this else throw notFromAdto(request)
+
 /** For an answer of AdTo that is not JSON, or lacks what it is about. */
 internal fun unreadable(request: ApiRequest, status: Int, requestId: String?) = AdtoError(
     AdtoError.Type.UNKNOWN,

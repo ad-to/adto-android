@@ -35,12 +35,12 @@ internal enum class Cause {
 
 /** The registration of the install. */
 internal interface InstallSlot {
-    /** The server's id of this install, when known. */
+    /** The server's id of this install, when its own file has one. Null until that file was compared with this phone. */
     val installId: String?
 
     val registeredThisProcess: Boolean
 
-    /** Whether nobody will register this install any more: the server has it, or the tries are over. False until this process has looked. */
+    /** Whether nobody will register this install any more: the server has it, or the tries are over. False while [installId] is not known yet. */
     val isSettled: Boolean
 
     /** Starts a try to register the install, and the daily ping. */

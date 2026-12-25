@@ -45,7 +45,7 @@ internal class InstallRegistrar(private val core: Core) : InstallSlot {
     /** Null until [isLookedAt]: the file can have come here from another phone. */
     override val installId: String? get() = if (isLookedAt) saved.current?.installId else null
 
-    override val isSettled: Boolean get() = saved.isSettled
+    override val isSettled: Boolean get() = isLookedAt && saved.isSettled
 
     // --- when a try starts ---
 
@@ -143,7 +143,7 @@ internal class InstallRegistrar(private val core: Core) : InstallSlot {
             body = { installBody(state, reads, clock.wallMs(), clock.utcOffsetMin()) },
         )
         // Only the server itself can say that it has the install.
-        suspend fun post() = core.api.report(request, generation)?.also { if (!it.isFromAdto) throw notFromAdto(request) }
+        suspend fun post() = core.api.report(request, generation)?.fromAdto(request)
         try {
             return post()
         } catch (e: AdtoError) {

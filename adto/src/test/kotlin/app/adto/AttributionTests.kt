@@ -8,11 +8,14 @@ import app.adto.testing.Fixtures
 import app.adto.testing.Harness
 import app.adto.testing.INSTALLS
 import app.adto.testing.INSTALL_ID
+import app.adto.testing.claims
 import app.adto.testing.installHarness
 import app.adto.testing.installs
 import app.adto.testing.open
+import app.adto.testing.reopen
 import app.adto.testing.savedInstall
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -304,6 +307,47 @@ class AttributionTests {
         h.transport.answer(INSTALLS, Fixtures.wire("install-verdict-organic"))
         h.advance(30_000)
         assertEquals(INSTALL_ID, h.savedId)
+    }
+
+    @Test
+    fun `an id that only the answer named gets no claim, and no store is asked for it`() {
+        val h = later(id = false)
+        h.answer()
+        assertEquals(answered, h.savedId)
+        // The server has not got the stores' answer for the install that is saved here.
+        h.storage.put(StateFile.INSTALL, Json.write(h.savedInstall!! + ("referrer_claimed" to false)))
+        h.device.storesAsked.clear()
+        for (launch in 1..2) {
+            h.reopen()
+            h.advance(60_000)
+            assertEquals(emptyList<Any>(), h.claims + h.device.storesAsked)
+            assertEquals(0L, h.savedInstall?.get("referrer_launches"))
+            assertEquals("events do name it", answered, h.savedId)
+        }
+    }
+
+    /** A backup came here, and the phone does not say when it got the app: so nobody knows yet whose install the files are about. */
+    @Test
+    fun `while the install's file was not compared with this phone, its id is not asked for and none is kept`() {
+        val asking = later(withoutDeviceId, screen = false)
+        asking.device.stuck += "appInfo"
+        asking.relaunch()
+        val unnamed = asking.ask()
+        asking.advance(10_000)
+        assertEquals(listOf(null), unnamed.answers)
+        assertEquals(emptyList<String>(), asking.transport.paths)
+        assertEquals("nothing on the phone changed", INSTALL_ID, asking.savedId)
+
+        val keeping = later(id = false, screen = false)
+        keeping.device.stuck += "appInfo"
+        keeping.relaunch()
+        keeping.advance(10_000)
+        keeping.onLine { core -> core.jobs.launch { core.install.registeredBefore() } }
+        keeping.advance(10_000)
+        val heard = keeping.ask()
+        keeping.advance(10_000)
+        assertEquals(answered, heard.answers.single()?.installId)
+        assertNull(keeping.savedId)
     }
 
     @Test

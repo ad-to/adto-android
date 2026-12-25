@@ -15,7 +15,10 @@ internal class AttributionRead(private val core: Core) {
             val install = core.line.run { it.install }
             core.untilOptOut(generation) { install.registeredBefore() }
         }
-        val installId = core.line.run { it.installId }
+        val installId = core.line.run {
+            // The id in the state may be that of another phone, until the install's own file was compared with this one.
+            it.install.installId ?: if (it.install.isSettled) it.installId else null
+        }
         val query = when {
             deviceId != null -> "device_id=${encodeQueryPart(deviceId)}"
             installId != null -> "install_id=${encodeQueryPart(installId)}"
@@ -23,7 +26,7 @@ internal class AttributionRead(private val core: Core) {
         }
         val request = ApiRequest("GET", "/api/v1/attribution?$query", "Failed to fetch attribution")
         val answer = try {
-            core.api.report(request, generation) ?: return null
+            core.api.report(request, generation)?.fromAdto(request) ?: return null
         } catch (e: AdtoError) {
             if (e.statusCode != 404) throw e
             // A page of something in between says nothing about the install.
@@ -35,7 +38,6 @@ internal class AttributionRead(private val core: Core) {
             }
             return null
         }
-        if (!answer.isFromAdto) throw notFromAdto(request)
         // An answer about something else would read as "no link led to this install".
         if (answer.body.bool("matched") == null) throw unreadable(request, answer.status, answer.requestId)
         val install = answer.body.toInstall()
