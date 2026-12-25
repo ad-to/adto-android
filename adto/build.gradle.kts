@@ -2,10 +2,8 @@ import kotlinx.validation.KotlinApiBuildTask
 import kotlinx.validation.KotlinApiCompareTask
 import org.gradle.api.artifacts.result.ResolvedDependencyResult
 import org.gradle.api.tasks.testing.logging.TestExceptionFormat
-import org.jetbrains.kotlin.gradle.dsl.ExplicitApiMode
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.dsl.KotlinVersion
-import org.jetbrains.kotlin.gradle.plugin.KotlinBaseApiPlugin
 import org.jetbrains.kotlin.gradle.tasks.KotlinJvmCompile
 
 plugins {
@@ -48,11 +46,14 @@ android {
 }
 
 kotlin {
+    // What is public must say so.
+    explicitApi()
     coreLibrariesVersion = libs.versions.kotlinStdlib.get()
     compilerOptions {
         jvmTarget = JvmTarget.fromTarget(libs.versions.java.get())
         languageVersion = KotlinVersion.fromVersion(libs.versions.kotlinLevel.get())
         apiVersion = languageVersion
+        allWarningsAsErrors = true
         // Kotlin 2.5 warns that a later compiler drops level 2.2. The level is a
         // promise to apps with an older Kotlin, so it stays until then.
         freeCompilerArgs.add("-Xsuppress-version-warnings")
@@ -61,35 +62,6 @@ kotlin {
         freeCompilerArgs.add("-Xno-param-assertions")
     }
 }
-
-// Explicit API mode: what is public must say so. The shared AdtoDevice.kt does
-// not, and must not be changed here, so the mode cannot be on for the module.
-// This compiles everything else once more with the mode and warnings as errors.
-val compileOwnSources = plugins.apply(KotlinBaseApiPlugin::class).run {
-    registerKotlinJvmCompileTask(
-        "compileOwnSourcesStrictly",
-        createCompilerJvmOptions(),
-        provider { ExplicitApiMode.Strict },
-    )
-}
-compileOwnSources.configure {
-    val main = tasks.named<KotlinJvmCompile>("compileReleaseKotlin")
-    source(fileTree("src/main/kotlin") { exclude("app/adto/core/**") })
-    libraries.from(main.flatMap { it.destinationDirectory }, main.map { it.libraries })
-    friendPaths.from(main.flatMap { it.destinationDirectory })
-    destinationDirectory = layout.buildDirectory.dir("own-sources-strict")
-    multiPlatformEnabled = false
-    compilerOptions {
-        jvmTarget = kotlin.compilerOptions.jvmTarget
-        languageVersion = kotlin.compilerOptions.languageVersion
-        apiVersion = kotlin.compilerOptions.apiVersion
-        freeCompilerArgs = kotlin.compilerOptions.freeCompilerArgs
-        moduleName = main.flatMap { it.compilerOptions.moduleName }
-        noJdk = true
-        allWarningsAsErrors = true
-    }
-}
-tasks.named("check") { dependsOn(compileOwnSources) }
 
 // The public API is in api/adto.api. A change to it fails apiCheck, a part of
 // `check`, until apiDump has put it in the same commit.
