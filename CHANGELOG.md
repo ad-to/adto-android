@@ -13,8 +13,8 @@ The first version will be 1.0.0-beta.1. Nothing is published yet.
 
 - The Gradle project, the device reads shared with the Flutter and React Native SDKs, and the R8
   rules for the Samsung and Xiaomi referrer libraries.
-- The public API of `Adto`, for Kotlin and Java. `setEnabled`, `isEnabled` and
-  `flush` work; the other calls keep their order but do nothing yet.
+- The public API of `Adto`, for Kotlin and Java. The calls about links and
+  installs keep their order but do nothing yet.
 - More device reads: hardware, language, screen, display settings, carrier, the app's certificate,
   Meta's referrer and the verified link domains.
 - Inside the library: signed requests, the server's clock, the app's settings with their cache, reading
@@ -25,5 +25,11 @@ The first version will be 1.0.0-beta.1. Nothing is published yet.
   an error when that could not be saved. While the app keeps running, that is tried again when
   the user comes back to it.
 - The queue of events on the phone, which outlives the app's process, and its sender.
+- `identify`, `logout`, `trackEvent`, `trackConversion` and `trackScreenView`, with the same events as the
+  Flutter SDK. A repeated `identify` with the same values sends nothing. While the app has not chosen
+  about collection, a repeat is left out as long as the event before it waits. The first one after the
+  choice is sent again, because the one that waited may be too old.
+- Null from an app in Java never throws. A call that needs the value does nothing, and says so if it
+  has an answer. `identify` without a customer id signs nobody out.
 - The SDK sees when the app is on the screen. Without a screen it registers and reports nothing new.
 - The `INTERNET` permission in the library's manifest.

@@ -7,7 +7,7 @@
 The native Android SDK for [AdTo](https://adto.app), written in Kotlin.
 
 **Not ready to use.** Nothing is published. The public API is there and can be called, but the SDK
-registers no install and reports no link or new event yet. If your app is written in Flutter or React
+registers no install and reports no link yet. If your app is written in Flutter or React
 Native, use [flutter_adto](https://github.com/ad-to/flutter_adto) or
 [react-native-adto](https://github.com/ad-to/react-native-adto).
 
@@ -15,9 +15,10 @@ Native, use [flutter_adto](https://github.com/ad-to/flutter_adto) or
 
 - The public API, `app.adto.Adto`, from Kotlin and from Java: every call can be made from any thread
   and is handled in order. In Java, a call that gives nothing back takes an `AdtoCompletion`, and the
-  others take an `AdtoCallback`. `Adto.diagnostics()` says why the SDK did not start. Links, installs,
-  customers and new events do nothing yet: the calls answer with nothing, or fail with "This version
-  cannot do that yet".
+  others take an `AdtoCallback`. `Adto.diagnostics()` says why the SDK did not start. Links and installs
+  do nothing yet: the calls answer with nothing, or fail with "This version cannot do that yet".
+- Customers and events: `identify`, `logout`, `trackEvent`, `trackConversion`, `trackScreenView` and
+  `flush`. Events are stored on the phone and sent in batches, without an install id for now.
 - The choice about collection. `setEnabled` saves it, in the same file as the Flutter SDK, and it holds
   at every later launch. `setEnabled(false)` stops what runs, deletes the stored events and
   forgets the customer.
