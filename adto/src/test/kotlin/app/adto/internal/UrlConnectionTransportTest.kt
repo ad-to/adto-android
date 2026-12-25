@@ -1,0 +1,228 @@
+package app.adto.internal
+
+import app.adto.testing.LocalServer
+import app.adto.testing.LocalServer.Companion.answer
+import java.io.ByteArrayOutputStream
+import java.io.OutputStream
+import java.net.ServerSocket
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.zip.GZIPOutputStream
+import kotlin.concurrent.thread
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import org.junit.After
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/** The real transport against a server on this computer. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class UrlConnectionTransportTest {
+    private val transport = UrlConnectionTransport()
+    private var server: LocalServer? = null
+
+    @After
+    fun close() {
+        server?.close()
+    }
+
+    private fun serve(respond: (LocalServer.Received, OutputStream) -> Unit) = LocalServer(respond).also { server = it }
+
+    private fun request(url: String, body: String? = null, timeoutMs: Long = 10_000, headers: List<Pair<String, String>> = emptyList()) =
+        HttpRequest(if (body == null) "GET" else "POST", url, headers, body?.toByteArray(), timeoutMs)
+
+    private fun send(request: HttpRequest, permit: SendPermit? = null) = runBlocking { transport.send(request, permit) }
+
+    private fun failure(request: HttpRequest) = runCatching { send(request) }.exceptionOrNull() as TransportException
+
+    private fun waitFor(what: String, done: () -> Boolean) {
+        val giveUp = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
+        while (!done()) {
+            assertTrue(what, System.nanoTime() < giveUp)
+            Thread.sleep(5)
+        }
+    }
+
+    @Test
+    fun `sends the request as it is and returns the answer`() {
+        val server = serve { _, out -> out.answer(201, "{\"é\":1}".toByteArray(), "X-Request-Id: r-1", "X-Two: a", "X-Two: b") }
+        val permit = SendPermit()
+        val answer = send(
+            request("${server.url}/api/v1/links?a=b%20c", body = "{\"slug\":\"é\"}", headers = listOf("User-Agent" to "adto", "Authorization" to "Bearer k")),
+            permit,
+        )!!
+        val received = server.received.single()
+        assertEquals("POST /api/v1/links?a=b%20c HTTP/1.1", received.line)
+        assertEquals("{\"slug\":\"é\"}", received.body)
+        assertEquals("adto", received.headers["user-agent"])
+        assertEquals("Bearer k", received.headers["authorization"])
+        assertEquals(201, answer.status)
+        assertEquals("{\"é\":1}", answer.text())
+        assertEquals("r-1", answer.headers["x-request-id"])
+        assertEquals(setOf("a", "b"), answer.headers["x-two"]?.split(", ")?.toSet())
+        assertTrue("the permit is used up", !permit.isOpen && !permit.begin())
+    }
+
+    @Test
+    fun `an answer with an error keeps its text`() {
+        val server = serve { request, out ->
+            val status = request.line.split('/', ' ')[2].toInt()
+            if (status == 599) out.answer(500) else out.answer(status, "why $status".toByteArray())
+        }
+        for (status in listOf(400, 401, 403, 404, 429, 500, 503)) {
+            assertEquals("why $status", send(request("${server.url}/$status", body = "{}"))?.text())
+        }
+        val empty = send(request("${server.url}/599"))!!
+        assertEquals(500, empty.status)
+        assertEquals("", empty.text())
+    }
+
+    @Test
+    fun `unpacks gzip, also of an error, and takes an empty answer that says gzip`() {
+        val text = "0123456789".repeat(10_000)
+        val packed = ByteArrayOutputStream().also { out -> GZIPOutputStream(out).use { it.write(text.toByteArray()) } }.toByteArray()
+        val server = serve { request, out ->
+            when {
+                "/empty" in request.line -> out.answer(200, ByteArray(0), "Content-Encoding: gzip")
+                "/error" in request.line -> out.answer(400, packed, "Content-Encoding: gzip")
+                else -> out.answer(200, packed, "Content-Encoding: GZIP")
+            }
+        }
+        assertArrayEquals(text.toByteArray(), send(request("${server.url}/"))?.body)
+        assertEquals("gzip", server.received.single().headers["accept-encoding"])
+        assertEquals(text, send(request("${server.url}/error"))?.text())
+        assertEquals("", send(request("${server.url}/empty"))?.text())
+    }
+
+    @Test
+    fun `does not follow a redirect`() {
+        val server = serve { request, out ->
+            if ("/from" in request.line) out.answer(302, "moved".toByteArray(), "Location: /to") else out.answer(200)
+        }
+        val answer = send(request("${server.url}/from"))!!
+        assertEquals(302, answer.status)
+        assertEquals("/to", answer.headers["location"])
+        assertEquals(1, server.received.size)
+    }
+
+    @Test
+    fun `a revoked permit stops the request before anything leaves the phone`() {
+        val server = serve { _, out -> out.answer(200) }
+        val permit = SendPermit().apply { revoke() }
+        assertNull(send(request("${server.url}/", body = "{}"), permit))
+        assertEquals(0, server.connections)
+        assertEquals("the next one goes", 200, send(request("${server.url}/"))?.status)
+    }
+
+    @Test
+    fun `the time limit is for the whole call`() {
+        val release = CountDownLatch(1)
+        val server = serve { request, out ->
+            if ("/drip" in request.line) {
+                // Each byte is in time for a limit on one read alone.
+                // So long that Java does not try to read the rest before it closes.
+                out.write("HTTP/1.1 200 OK\r\nContent-Length: 10000000\r\n\r\n".toByteArray())
+                repeat(1000) {
+                    out.write('x'.code)
+                    out.flush()
+                    Thread.sleep(50)
+                }
+            } else {
+                release.await()
+            }
+        }
+        for (path in listOf("/silent", "/drip")) {
+            val began = System.nanoTime()
+            val error = failure(request("${server.url}$path", timeoutMs = 300))
+            val tookMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - began)
+            assertEquals(path, TransportFailure.TIMEOUT, error.kind)
+            assertTrue("$path took $tookMs ms", tookMs in 250..2000)
+        }
+        release.countDown()
+        waitFor("the connections are closed") { server.ended.size == 2 }
+    }
+
+    @Test
+    fun `a cancelled request closes its connection, and its caller does not wait`() {
+        val arrived = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val server = serve { _, out ->
+            arrived.countDown()
+            // Until the client is gone: then writing fails.
+            while (release.count > 0) {
+                out.write("HTTP/1.1 200 OK\r\n".toByteArray())
+                out.flush()
+                Thread.sleep(20)
+            }
+        }
+        runBlocking {
+            val call = CoroutineScope(SupervisorJob() + Dispatchers.Default).async { transport.send(request("${server.url}/"), null) }
+            assertTrue(arrived.await(5, TimeUnit.SECONDS))
+            withTimeout(2000) { call.cancelAndJoin() }
+        }
+        waitFor("the connection is closed") { server.ended.size == 1 }
+        release.countDown()
+    }
+
+    @Test
+    fun `a request cancelled before its turn is never sent, and leaves its permit alone`() {
+        val server = serve { _, out -> out.answer(200) }
+        val one = Executors.newSingleThreadExecutor()
+        val busy = CountDownLatch(1)
+        one.execute { busy.await() }
+        val permit = SendPermit()
+        runBlocking {
+            val call = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined).async { UrlConnectionTransport(one).send(request("${server.url}/"), permit) }
+            call.cancelAndJoin()
+        }
+        busy.countDown()
+        one.shutdown()
+        assertTrue(one.awaitTermination(5, TimeUnit.SECONDS))
+        assertEquals(0, server.connections)
+        assertTrue(permit.isOpen)
+    }
+
+    @Test
+    fun `says why there was no answer`() {
+        val nobody = ServerSocket(0).use { it.localPort }
+        assertEquals("nobody there", TransportFailure.CONNECTION, failure(request("http://127.0.0.1:$nobody/")).kind)
+        val rude = serve { request, out ->
+            if ("/half" in request.line) {
+                out.write("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\na\r\nabc".toByteArray())
+                out.flush()
+            }
+            error("hang up")
+        }
+        assertEquals("no answer", TransportFailure.CONNECTION, failure(request("${rude.url}/none")).kind)
+        assertEquals("half an answer", TransportFailure.CONNECTION, failure(request("${rude.url}/half")).kind)
+        ServerSocket(0).use { plain ->
+            thread(isDaemon = true) {
+                plain.accept().getOutputStream().apply { write("no TLS here\r\n\r\n".toByteArray()) }.flush()
+            }
+            assertEquals("no TLS", TransportFailure.TLS, failure(request("https://127.0.0.1:${plain.localPort}/")).kind)
+        }
+    }
+
+    @Test
+    fun `whatever breaks is a transport error, and does not repeat the key`() {
+        val error = failure(request("http://127.0.0.1:1/", headers = listOf("Authorization" to "Bearer secret\nkey")))
+        assertTrue(error.text, "secret" !in error.text)
+        assertEquals(TransportFailure.CONNECTION, failure(request("nonsense")).kind)
+        val noThreads = UrlConnectionTransport(Executors.newCachedThreadPool { throw OutOfMemoryError("unable to create native thread") })
+        val full = runBlocking { runCatching { noThreads.send(request("http://127.0.0.1:1/"), null) } }.exceptionOrNull()
+        assertEquals(TransportFailure.CONNECTION, (full as TransportException).kind)
+    }
+}
