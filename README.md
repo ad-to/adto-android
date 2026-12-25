@@ -23,6 +23,10 @@ Native, use [flutter_adto](https://github.com/ad-to/flutter_adto) or
   comes before the first listener waits for it for 60 seconds. They are not reported to AdTo yet, and
   `linkResolution` is always null. Call `Adto.initialize` in `Application.onCreate`: a later start does
   not see the link that opened the app.
+  - An account with its own link domain lists it in `linkDomains`. Otherwise its links can be dropped
+    until the SDK knows the account's settings.
+  - `getInitialLink` and `handleUrl` answer once the app has shown its first screen. Do not wait for
+    them before you show one.
 - The choice about collection. `setEnabled` saves it, in the same file as the Flutter SDK, and it holds
   at every later launch. `setEnabled(false)` stops what runs, deletes the stored events and
   forgets the customer.

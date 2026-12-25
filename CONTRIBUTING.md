@@ -71,7 +71,9 @@ folder, or its path in `FLUTTER_ADTO_REPO`.
   `LinkPipeline` numbers each link as it arrives, before anything waits, and gives the links to the
   listeners in that order. What it sends goes through `LinkReports`, which sends nothing yet; the tests
   use `SmallLinkReports`. No report can keep a link from the app: they are not waited for, and the
-  look at what a link is ends after 4 seconds.
+  look at what a link is ends after 4 seconds. Links are reported in the order they came: one whose
+  account has to be looked up holds the later reports back, for 1.5 seconds at most. A link counts as
+  read by `getInitialLink` only when the caller really got it (`taken` in `Reply`).
 - **Slots** (`Slots.kt`) are the parts that `Core` calls without knowing their code. `Wiring` says
   which code fills each one.
 - **Seams** (`Seams.kt` and `Device`) are the way to the network, the clock, the disk and the phone. No
