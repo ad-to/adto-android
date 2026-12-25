@@ -1,10 +1,10 @@
 <p align="center">
-  <a href="https://adto.app"><img src=".github/adto-readme.png" alt="AdTo: Android SDK" width="800"></a>
+  <a href="https://adto.app/?utm_source=adto-android&amp;utm_medium=readme"><img src=".github/adto-readme.png" alt="AdTo: Android SDK" width="800"></a>
 </p>
 
 # AdTo for Android
 
-With [AdTo](https://adto.app) you make links to your app. This SDK opens them on the right screen, also when
+With [AdTo](https://adto.app/?utm_source=adto-android&utm_medium=readme) you make links to your app. This SDK opens them on the right screen, also when
 the user has to install the app first. It tells you which link brought each install, and it reports sign-ups,
 purchases and other events.
 
@@ -66,7 +66,7 @@ For a newer commit, run `git pull` and publish again. Every computer that builds
 
 ### 1. Get your SDK key
 
-Sign up at [dashboard.adto.app](https://dashboard.adto.app/login) and pick a username. Your links will be on
+Sign up at [dashboard.adto.app](https://dashboard.adto.app/login?tab=signup&utm_source=adto-android&utm_medium=readme) and pick a username. Your links will be on
 `YOUR_USERNAME.adto.app`. Your **SDK key** (`adto_pub_…`) is in **Dashboard → Settings → Developers → SDK keys**.
 
 Only the SDK key goes in the app. The account key (`adto_…`) is for servers and must stay secret. For debug
@@ -624,7 +624,7 @@ one tap counts for one install. Clearing the app's data is not enough, because G
 
 | What you see | Why | What to do |
 |---|---|---|
-| A tap opens the browser, not the app | Android has not verified the domain | Compare the fingerprint of this build with the dashboard, then install the app again. Use our [file checker](https://adto.app/tools/assetlinks-validator). |
+| A tap opens the browser, not the app | Android has not verified the domain | Compare the fingerprint of this build with the dashboard, then install the app again. Use our [file checker](https://adto.app/tools/assetlinks-validator?utm_source=adto-android&utm_medium=readme). |
 | It works in debug, not from Google Play | Google Play signs the app with another key | Add the fingerprint from Play Console |
 | A link opens nothing while the app is open | The SDK did not get the new intent | Call `Adto.onNewIntent(intent)` in `onNewIntent` |
 | The link that starts the app is lost | The SDK started too late, or does not know the domain | Start it in `Application.onCreate`, and list [your own domain](#your-own-link-domain) |
