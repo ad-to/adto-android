@@ -50,3 +50,16 @@ internal object IsoTime {
         return if (parts[9] == "-") local + offset else local - offset
     }
 }
+
+/** The dates in HTTP headers, in the one form that servers write today: `Sun, 06 Nov 1994 08:49:37 GMT`. */
+internal object HttpDate {
+    private val format = Regex("""[A-Z][a-z]{2}, (\d{2}) ([A-Z][a-z]{2}) (\d{4}) (\d{2}:\d{2}:\d{2}) GMT""")
+    private val months = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+
+    /** Milliseconds since 1970; null when [text] is no such date. */
+    fun read(text: String): Long? {
+        val (day, name, year, time) = format.matchEntire(text.trim())?.destructured ?: return null
+        val month = (months.indexOf(name) + 1).toString().padStart(2, '0')
+        return IsoTime.read("$year-$month-${day}T${time}Z")
+    }
+}
