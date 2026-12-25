@@ -17,9 +17,10 @@ private val OMIT = Any()
 /**
  * A copy of the app's [metadata] as JSON can carry it, so that no value loses
  * the event and a later change to the app's map changes nothing: a date becomes
- * its ISO 8601 UTC text, an enum its name. NaN, infinite numbers and any other
- * object are left out of a map, and are null in a list. Keys that are numbers
- * or booleans become text; other keys that are no text are left out.
+ * its ISO 8601 UTC text, an enum its name. NaN, a number that is infinite or
+ * larger than a double can be, and any other object are left out of a map, and
+ * are null in a list. Keys that are numbers or booleans become text; other keys
+ * that are no text are left out.
  */
 internal fun jsonSafeMetadata(metadata: Map<*, *>?): Map<String, Any?>? {
     if (metadata == null) return null
@@ -36,7 +37,8 @@ private class MetadataCopy {
         null, is Boolean, is String -> value
         is CharSequence, is Char -> value.toString()
         is Byte, is Short, is Int, is Long -> (value as Number).toLong()
-        is BigInteger, is BigDecimal -> value
+        // One that no double can hold would be read back as infinite, and hold up every event of its batch.
+        is BigInteger, is BigDecimal -> if ((value as Number).toDouble().isFinite()) value else OMIT
         is Float -> if (value.isFinite()) value.toString().toDouble() else OMIT
         is Number -> value.toDouble().takeIf { it.isFinite() } ?: OMIT
         is Date -> IsoTime.write(value.time)

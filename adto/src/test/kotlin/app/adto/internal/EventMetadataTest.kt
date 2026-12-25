@@ -1,6 +1,7 @@
 package app.adto.internal
 
 import java.math.BigDecimal
+import java.math.BigInteger
 import java.util.Date
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -71,6 +72,12 @@ class EventMetadataTest {
         )
         assertEquals(expected, safe)
         Json.write(safe)
+    }
+
+    @Test
+    fun `a number that cannot be read back is left out`() {
+        val large = mapOf("d" to BigDecimal("1E+400"), "i" to BigInteger.TEN.pow(400), "ok" to BigInteger.TEN.pow(30))
+        assertEquals(mapOf("ok" to BigInteger.TEN.pow(30)), jsonSafeMetadata(large))
     }
 
     @Test
