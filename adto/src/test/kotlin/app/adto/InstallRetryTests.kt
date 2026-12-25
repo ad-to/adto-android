@@ -83,6 +83,18 @@ class InstallRetryTests {
     }
 
     @Test
+    fun `the registration is saved before the app hears of it, the install's own file first`() {
+        val known = mutableListOf<Pair<String, String?>>()
+        h.transport.answer = { sent ->
+            if (sent.path == INSTALLS) h.storage.during = { if (it.startsWith("write")) known += it to Adto.currentInstall?.installId }
+            null
+        }
+        h.open()
+        assertEquals(listOf<Pair<String, String?>>("write INSTALL" to null, "write SDK_STATE" to null), known.take(2))
+        assertEquals(INSTALL_ID, Adto.currentInstall?.installId)
+    }
+
+    @Test
     fun `the try is noted on the phone before it is sent`() {
         val gate = h.transport.holdBeforeSend(INSTALLS)
         h.open()

@@ -22,6 +22,9 @@ internal class FakeStorage : Storage {
     /** Reads, writes and deletes so far. */
     val operations get() = log.size
 
+    /** Called in every operation, before it is done, with its name as in [log]. */
+    var during: ((String) -> Unit)? = null
+
     /** This one fails, counted from 1 like [operations]. */
     var failOperation: Int? = null
 
@@ -67,6 +70,7 @@ internal class FakeStorage : Storage {
 
     private fun begin(name: String, file: StateFile): Boolean {
         log += "$name $file"
+        during?.invoke(log.last())
         if (operations == cutOperation || log.last() == cutAt) dead = true
         return !dead && operations != failOperation
     }

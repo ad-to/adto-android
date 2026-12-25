@@ -161,9 +161,8 @@ internal class InstallRegistrar(private val core: Core) : InstallSlot {
 
     /** The server has the install, also when the user said no meanwhile: it must not be registered again after the next yes. */
     private fun registered(end: End.Registered, goesOn: Boolean, generation: Int) {
-        core.deliver(end.install)
         registeredThisProcess = true
-        core.state.setInstallId(end.installId)
+        // Its own file first: from that one the next start can fill the other. The app hears of it when both are saved.
         saved.update {
             it.copy(
                 status = InstallStatus.TRACKED,
@@ -176,6 +175,8 @@ internal class InstallRegistrar(private val core: Core) : InstallSlot {
                 referrerSent = end.referrer.hasReferrer && !end.install.replayed,
             )
         }
+        core.state.setInstallId(end.installId)
+        core.deliver(end.install)
         if (goesOn) core.claims.afterRegistered(RegisteredInstall(end.install, end.referrer), generation)
     }
 
