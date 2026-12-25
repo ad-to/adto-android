@@ -107,7 +107,7 @@ internal class LinkPipeline(
     /** The highest number that the app got or that is held. Nothing older is held after it. */
     private var newestArrival = 0L
 
-    private class Held(val click: AdtoLinkClick, val number: Long, val sinceMs: Long)
+    private class Held(val click: AdtoLinkClick, val sinceMs: Long)
 
     /** The newest click that nobody listened for. */
     private var held: Held? = null
@@ -116,8 +116,12 @@ internal class LinkPipeline(
     private var launch: ArrivedLink? = null
     private val launchQuestions = ArrayDeque<Reply<AdtoLinkClick?>>()
 
-    /** The app has it from `getInitialLink`. */
+    /** The app has it from `getInitialLink`, so many times. */
     private var readByApp: AdtoLinkClick? = null
+    private var readers = 0
+
+    /** Would be [held] if nobody had read it, for when every reader turns out to be cancelled. */
+    private var lent: Held? = null
 
     // --- the way in ---
 
@@ -300,9 +304,11 @@ internal class LinkPipeline(
         // The app has this one from its own call. Who listens later did not wait for it.
         if (link.inApp && !link.wasListenedFor) return
         val listeners = core.linkListeners.now
-        if (listeners.isEmpty() && (link.inApp || link.number < newestArrival || click === readByApp)) return
+        if (listeners.isEmpty() && (link.inApp || link.number < newestArrival)) return
         passArrival(link.number)
-        if (listeners.isEmpty()) held = Held(click, link.number, clock.monoMs()) else listeners.forEach { it.tell(click) }
+        if (listeners.isNotEmpty()) return listeners.forEach { it.tell(click) }
+        val waiting = Held(click, clock.monoMs())
+        if (click === readByApp) lent = waiting else held = waiting
     }
 
     /** The app got link [number], or it is held: nothing older is held on. */
@@ -310,6 +316,7 @@ internal class LinkPipeline(
         if (number <= newestArrival) return
         newestArrival = number
         held = null
+        lent = null
     }
 
     override fun listenerAdded(listener: Listeners.Listener<AdtoLinkClick>) {
@@ -344,15 +351,33 @@ internal class LinkPipeline(
         val click = link?.click
         while (true) {
             val reply = launchQuestions.removeFirstOrNull() ?: return
-            reply.success(click) { if (link != null && click != null) core.line.post { launchWasRead(link, click) } }
+            if (link == null || click == null) {
+                reply.success(null)
+            } else {
+                // Now, not when the caller has it: a listener that was added right after the call is next on the line.
+                launchIsRead(link, click)
+                reply.success(click) { core.line.post { launchWasLost() } }
+            }
         }
     }
 
-    /** A caller that was cancelled does not have the link: then it stays for a listener. */
-    private fun launchWasRead(link: ArrivedLink, click: AdtoLinkClick) {
+    private fun launchIsRead(link: ArrivedLink, click: AdtoLinkClick) {
         readByApp = click
-        if (held?.click === click) held = null
+        readers++
+        if (held?.click === click) {
+            lent = held
+            held = null
+        }
         passArrival(link.number)
+    }
+
+    /** One caller was cancelled before it had the link. When no other has it, it goes to the listeners after all. */
+    private fun launchWasLost() {
+        if (--readers > 0) return
+        readByApp = null
+        held = lent ?: return
+        lent = null
+        core.linkListeners.now.forEach(::listenerAdded)
     }
 
     companion object {

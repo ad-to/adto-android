@@ -317,7 +317,10 @@ class HeldLinkTests {
 
     /** Answers nobody. [then] runs with the answer. */
     private fun cancelling(then: () -> Unit) = object : Reply<AdtoLinkClick?>() {
-        override fun deliver(value: AdtoLinkClick?, error: AdtoError?, taken: () -> Unit) = then()
+        override fun deliver(value: AdtoLinkClick?, error: AdtoError?, lost: () -> Unit) {
+            lost()
+            then()
+        }
     }
 
     @Test
@@ -336,6 +339,88 @@ class HeldLinkTests {
         h.settle()
         assertEquals(listOf("spring"), read)
         assertEquals(emptyList<String>(), clicks.slugs)
+    }
+
+    @Test
+    fun `a listener added right after getInitialLink is not told the same link`() {
+        open()
+        val clicks = mutableListOf<AdtoLinkClick>()
+        val read = mutableListOf<String?>()
+        Adto.getInitialLink(object : AdtoCallback<AdtoLinkClick?> {
+            override fun onSuccess(value: AdtoLinkClick?) {
+                read += value?.slug
+            }
+
+            override fun onError(error: AdtoError) = throw error
+        })
+        Adto.addLinkClickListener { clicks += it }
+        h.settle()
+        assertEquals(listOf("spring"), read)
+        assertEquals(emptyList<String>(), clicks.slugs)
+    }
+
+    @Test
+    fun `a listener added while getInitialLink waits is not told the same link`() {
+        open()
+        val initial = h.call { Adto.getInitialLink() }
+        val clicks = mutableListOf<AdtoLinkClick>()
+        // In a call too, or it would be added before the first one runs.
+        h.call { Adto.addLinkClickListener { clicks += it } }
+        h.settle()
+        assertEquals("spring", initial.result?.slug)
+        assertEquals(emptyList<String>(), clicks.slugs)
+    }
+
+    @Test
+    fun `the link of a cancelled getInitialLink goes to the listener that came meanwhile, once`() {
+        open()
+        val clicks = mutableListOf<AdtoLinkClick>()
+        lateinit var initial: Harness.Call<AdtoLinkClick?>
+        initial = h.call {
+            h.sdk.post { it.links.initialLink(cancelling { initial.cancel() }) }
+            Adto.getInitialLink()
+        }
+        h.call { Adto.addLinkClickListener { clicks += it } }
+        h.settle()
+        assertTrue("${initial.error}", initial.error is CancellationException)
+        assertEquals(listOf("spring"), clicks.slugs)
+        assertEquals(emptyList<String>(), heard().slugs)
+    }
+
+    @Test
+    fun `a cancelled getInitialLink does not give back what another one read`() {
+        open()
+        assertEquals("spring", h.now { Adto.getInitialLink() }?.slug)
+        h.sdk.post { it.links.initialLink(cancelling { }) }
+        h.settle()
+        assertEquals(emptyList<String>(), heard().slugs)
+    }
+
+    @Test
+    fun `getInitialLink without a callback leaves the link for a listener`() {
+        open()
+        // What a call from Java with null becomes.
+        h.sdk.askOr<AdtoLinkClick?>(null, null) { core, reply -> core.links.initialLink(reply) }
+        h.settle()
+        assertEquals(listOf("spring"), heard().slugs)
+    }
+
+    @Test
+    fun `a cancelled getInitialLink does not bring back a link after a newer one`() {
+        open()
+        var giveBack = {}
+        val caller = object : Reply<AdtoLinkClick?>() {
+            override fun deliver(value: AdtoLinkClick?, error: AdtoError?, lost: () -> Unit) {
+                giveBack = lost
+            }
+        }
+        h.sdk.post { it.links.initialLink(caller) }
+        h.settle()
+        h.tap(later)
+        h.settle()
+        giveBack()
+        h.settle()
+        assertEquals(listOf("summer"), heard().slugs)
     }
 
     @Test

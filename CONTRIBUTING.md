@@ -73,7 +73,7 @@ folder, or its path in `FLUTTER_ADTO_REPO`.
   use `SmallLinkReports`. No report can keep a link from the app: they are not waited for, and the
   look at what a link is ends after 4 seconds. Links are reported in the order they came: one whose
   account has to be looked up holds the later reports back, for 1.5 seconds at most. A link counts as
-  read by `getInitialLink` only when the caller really got it (`taken` in `Reply`).
+  read by `getInitialLink` unless its caller turns out to be cancelled (`lost` in `Reply`).
 - **Customers and events** (`Telemetry`). An event is complete when it is stored, with the customer, the
   last link and the session of that moment. `identify` saves the customer, then its event, then the values
   that a repeat is compared with. So a process that ends in between names nobody wrongly, and sends the
