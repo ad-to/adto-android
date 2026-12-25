@@ -10,7 +10,7 @@ import org.objectweb.asm.Type
 import org.objectweb.asm.tree.ClassNode
 import org.objectweb.asm.tree.MethodInsnNode
 
-/** [JavaApiTest] and [JavaNullTest] are only a proof when they leave nothing out. */
+/** [JavaApiTest], [JavaNullTest] and [JavaAnswersTest] are only a proof when they leave nothing out. */
 class JavaApiCoverageTest {
     private fun read(name: String) = ClassNode().also { node ->
         javaClass.getResourceAsStream("/$name.class")!!.use { ClassReader(it).accept(node, ClassReader.SKIP_DEBUG) }
@@ -40,5 +40,8 @@ class JavaApiCoverageTest {
         val takeAnObject = callable.filter { Type.getArgumentTypes(it.substring(it.indexOf('('))).any { type -> type.sort == Type.OBJECT } }
         assertTrue("$takeAnObject", takeAnObject.size > 50)
         assertEquals(emptyList<String>(), takeAnObject - usedBy(JavaNullTest::class.java))
+        val answer = callable.filter { it.startsWith("app/adto/Adto.") && ("AdtoCallback;" in it || "AdtoCompletion;" in it) }
+        assertTrue("$answer", answer.size > 10)
+        assertEquals(emptyList<String>(), answer - usedBy(JavaAnswersTest::class.java))
     }
 }
