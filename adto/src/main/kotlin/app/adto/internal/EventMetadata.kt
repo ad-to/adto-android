@@ -2,6 +2,7 @@ package app.adto.internal
 
 import java.math.BigDecimal
 import java.math.BigInteger
+import java.util.Collections
 import java.util.Date
 import java.util.IdentityHashMap
 
@@ -11,8 +12,18 @@ private const val MAX_DEPTH = 32
 /** Not even a list of zeros with more items fits in one event. */
 private const val MAX_ITEMS = 16 * 1024
 
+/** The steps that the data of one event may take. Many times what any event needs that can be sent. */
+private const val MAX_STEPS = 16L * EventQueue.MAX_EVENT_BYTES
+
 /** For a value that cannot be sent. */
 private val OMIT = Any()
+
+/**
+ * In place of data that takes too long to copy: its event is dropped, because
+ * half of the data would say something else. This very object, as an app can
+ * give an empty map too.
+ */
+internal val TOO_MUCH_DATA: Map<String, Any?> = Collections.unmodifiableMap(HashMap())
 
 /**
  * A copy of the app's [metadata] as JSON can carry it, so that no value loses
@@ -22,31 +33,44 @@ private val OMIT = Any()
  * are null in a list. Keys that are numbers or booleans become text; other keys
  * that are no text are left out.
  */
-internal fun jsonSafeMetadata(metadata: Map<*, *>?): Map<String, Any?>? = copyOf(metadata, maxBytes = Long.MAX_VALUE)
+internal fun jsonSafeMetadata(metadata: Map<*, *>?): Map<String, Any?>? =
+    copyOf(metadata, maxBytes = Long.MAX_VALUE, maxSteps = Long.MAX_VALUE)
 
 /**
  * The same for the data of an event. It ends where the text is surely larger
  * than an event can be: a list that stands many times in others is small in the
  * app's memory and endless as text. What is copied until then is too large
- * already, so the queue drops the event.
+ * already, so the queue drops the event. [TOO_MUCH_DATA] when it is small as
+ * text, but takes too many steps: parts that are left out can do that.
  */
-internal fun eventMetadata(metadata: Map<*, *>?): Map<String, Any?>? = copyOf(metadata, EventQueue.MAX_EVENT_BYTES.toLong())
+internal fun eventMetadata(metadata: Map<*, *>?): Map<String, Any?>? =
+    copyOf(metadata, EventQueue.MAX_EVENT_BYTES.toLong(), MAX_STEPS)
 
-private fun copyOf(metadata: Map<*, *>?, maxBytes: Long): Map<String, Any?>? {
+private fun copyOf(metadata: Map<*, *>?, maxBytes: Long, maxSteps: Long): Map<String, Any?>? {
     if (metadata == null) return null
-    val safe = MetadataCopy(maxBytes).copy(metadata)
+    val copying = MetadataCopy(maxBytes, maxSteps)
+    val safe = copying.copy(metadata)
+    if (copying.gaveUp) return TOO_MUCH_DATA
     @Suppress("UNCHECKED_CAST")
     return if (safe === OMIT) emptyMap() else safe as Map<String, Any?>
 }
 
-private class MetadataCopy(private val maxBytes: Long) {
+private class MetadataCopy(private val maxBytes: Long, private val maxSteps: Long) {
     /** The maps and lists around the current value. */
     private val path = IdentityHashMap<Any, Unit>()
 
     /** The text of the copy has at least this size. Never more than the real one, or an event that fits would be lost. */
     private var bytes = 0L
 
+    /** Every value that was read, also of what is left out. Unlike [bytes] it is never set back. */
+    private var steps = 0L
+
+    val gaveUp: Boolean get() = steps > maxSteps
+
+    private val isOver: Boolean get() = bytes > maxBytes || gaveUp
+
     fun copy(value: Any?): Any? {
+        if (gaveUp) return OMIT
         val safe = convert(value)
         // A text with its quotes. Anything else is a character at least: of a map or list it is one of the brackets.
         if (safe !== OMIT) bytes += if (safe is String) safe.length + 2 else 1
@@ -90,6 +114,7 @@ private class MetadataCopy(private val maxBytes: Long) {
     private fun copyMap(map: Map<*, *>): Any {
         val given = LinkedHashMap<String, Any?>()
         for ((key, value) in map) {
+            steps++
             when (key) {
                 is String -> given[key] = value
                 is Number, is Boolean -> given[key.toString()] = value
@@ -97,7 +122,7 @@ private class MetadataCopy(private val maxBytes: Long) {
         }
         val copy = LinkedHashMap<String, Any?>()
         for ((name, value) in given) {
-            if (bytes > maxBytes) break
+            if (isOver) break
             val safe = copy(value)
             if (safe === OMIT) continue
             copy[name] = safe
@@ -110,13 +135,14 @@ private class MetadataCopy(private val maxBytes: Long) {
     private fun copyList(items: Iterable<*>): Any {
         val given = ArrayList<Any?>()
         for (item in items) {
+            steps++
             // A lazy one may never end.
             if (given.size >= MAX_ITEMS) return OMIT
             given += item
         }
         val copy = ArrayList<Any?>()
         for (item in given) {
-            if (bytes > maxBytes) break
+            if (isOver) break
             copy += copy(item).takeIf { it !== OMIT }
             // A comma or the other bracket.
             bytes++

@@ -5,7 +5,9 @@ import java.math.BigDecimal
 import java.math.BigInteger
 import java.util.Date
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -105,6 +107,29 @@ class EventMetadataTest {
             val size = Json.write(eventMetadata(mapOf("x" to endless))).length
             assertTrue("$size", size in EventQueue.MAX_EVENT_BYTES + 1..3 * EventQueue.MAX_EVENT_BYTES)
         }
+    }
+
+    @Test
+    fun `data that is small as text but takes too long to read is given up`() {
+        // Each list has the one below it twice, and a value that throws at its end: so all of them are left out, after all the work.
+        var reads = 0
+        val throwing = object : CharSequence by "" {
+            override fun toString(): String {
+                reads++
+                error("bad value")
+            }
+        }
+        val counted = Iterable { reads++; listOf<Any?>(1).iterator() }
+        val lists = (1..22).fold(counted as Any) { list, _ -> listOf(list, list, throwing) }
+        val maps = (1..22).fold(counted as Any) { map, _ -> mapOf("a" to map, "b" to map, "c" to throwing) }
+        // One list that is too long, read again and again.
+        val tooLong = Iterable { reads++; List(20_000) { 1 }.iterator() }
+        for (data in listOf(lists, maps, List(16_000) { tooLong })) {
+            reads = 0
+            assertSame(TOO_MUCH_DATA, eventMetadata(mapOf("ok" to 1, "x" to data)))
+            assertTrue("$reads", reads < 1_000_000)
+        }
+        assertNotSame("an app's own empty map", TOO_MUCH_DATA, eventMetadata(emptyMap<String, Any>()))
     }
 
     @Test
