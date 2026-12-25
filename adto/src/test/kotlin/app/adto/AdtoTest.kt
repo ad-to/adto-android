@@ -277,6 +277,16 @@ class AdtoTest {
         assertEquals(slots.click, collector.result)
     }
 
+    @Test
+    fun `a listener that is added while the SDK starts is announced once`() {
+        // Another thread can add it between two steps of the start: then the start finds it, and it speaks for itself too.
+        Adto.addLinkClickListener { }
+        h.start()
+        val listener = h.sdk.audience.links.now.single()
+        onLine { it.linkListenerAdded(listener) }
+        assertEquals(listOf("listenerAdded"), slots.calls)
+    }
+
     // --- answers ---
 
     @Test

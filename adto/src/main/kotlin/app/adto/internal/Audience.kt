@@ -37,6 +37,9 @@ internal class Listeners<T>(
         var heardAny: Boolean = false
             private set
 
+        /** The slot knows of it. Touched on the line only. */
+        var announced: Boolean = false
+
         fun tell(value: T) {
             heardAny = true
             hand(value)

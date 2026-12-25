@@ -116,7 +116,7 @@ internal class Core(
      * registered. [listeners] are those for links that the app added before it.
      */
     fun begin(listeners: List<Listeners.Listener<AdtoLinkClick>>) {
-        listeners.forEach(links::listenerAdded)
+        listeners.forEach(::linkListenerAdded)
         if (!enabled) return
         val generation = generation
         val install = install
@@ -237,6 +237,13 @@ internal class Core(
     }
 
     val linkListeners: Listeners<AdtoLinkClick> get() = audience.links
+
+    /** Tells the links slot, once. One that is added while the SDK starts comes here twice. */
+    fun linkListenerAdded(listener: Listeners.Listener<AdtoLinkClick>) {
+        if (listener.announced) return
+        listener.announced = true
+        links.listenerAdded(listener)
+    }
 
     /** For `diagnostics()`. Printed too, also without debug logging. */
     fun startError(text: String) = startErrors.add(text)
