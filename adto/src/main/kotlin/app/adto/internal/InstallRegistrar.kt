@@ -212,7 +212,7 @@ internal class InstallRegistrar(private val core: Core) : InstallSlot {
             val state = look(installedAt) ?: return@run false
             // The file says which install it is about, and the phone does not say whether that is this one.
             if (installedAt == null && state.firstInstallTime != null) return@run false
-            !registeredThisProcess && (state.status == InstallStatus.TRACKED || state.status == InstallStatus.ABANDONED)
+            !registeredThisProcess && saved.isSettled
         }
     }
 

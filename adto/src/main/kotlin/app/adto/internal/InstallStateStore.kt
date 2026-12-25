@@ -149,7 +149,7 @@ internal class InstallStateStore(private val storage: Storage, private val clock
         val age = saved.attemptedAtMs?.let { now - it }
         if (pending && age != null && age in 0 until LONGEST_TRY_MS) return InstallDecision.Busy(LONGEST_TRY_MS - age + 1000)
         // Older versions gave up after ten tries, so an install that is given up can still be young.
-        if (now - saved.createdAtMs >= GIVE_UP_AFTER_MS) {
+        if (isTooOld(saved)) {
             if (saved.status != InstallStatus.ABANDONED) save(saved.copy(status = InstallStatus.ABANDONED, lastAttemptAtMs = now))
             return InstallDecision.Settled
         }
@@ -164,6 +164,12 @@ internal class InstallStateStore(private val storage: Storage, private val clock
             ),
         )
     }
+
+    /** Whether nobody will register this install any more: the server has it, or the tries are over. */
+    val isSettled: Boolean
+        get() = current?.let { it.status == InstallStatus.TRACKED || it.status == InstallStatus.ABANDONED && isTooOld(it) } == true
+
+    private fun isTooOld(state: InstallState) = clock.wallMs() - state.createdAtMs >= GIVE_UP_AFTER_MS
 
     private fun start(state: InstallState): InstallDecision {
         save(state)
