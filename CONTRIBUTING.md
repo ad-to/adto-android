@@ -36,8 +36,25 @@ folder, or its path in `FLUTTER_ADTO_REPO`.
 | `adto` | The library, `app.adto:adto-android` |
 | `adto/src/main/kotlin/app/adto/core` | The device reads every AdTo SDK shares. **Copies: never edit them here** |
 | `adto/src/main/kotlin/app/adto/device` | The same reads with types, behind the `Device` interface, so a test can use a fake phone |
+| `adto/src/main/kotlin/app/adto` | The public API. `Adto` only passes calls on |
+| `adto/src/main/kotlin/app/adto/internal` | The SDK itself |
+| `adto/src/test/kotlin/app/adto/testing` | `Harness`: the whole SDK on fakes, and on time that only the test moves |
 | `adto/src/test/resources/fixtures` | Server answers and link cases, the same in every AdTo SDK. Copies too |
 | `r8-check` | The smallest app with R8 on, for the check above. Not a sample |
+
+## How the SDK works inside
+
+- **One line.** All state is in `Core`, and all work on it runs as commands on one thread, in the
+  order of the calls (`Line`). So there are no locks. A command never waits: it is no `suspend`
+  function.
+- **Jobs beside the line** do what waits: requests, reads of the phone, timers. They hold no state
+  and come back with `line.run { core -> … }`.
+- **Opt-out.** Every request of the SDK's own needs a `SendPermit`, taken in the same step that builds
+  the request. `setEnabled(false)` revokes them all, so nothing is sent after it has returned.
+- **Slots** (`Slots.kt`) are the parts that `Core` calls without knowing their code. `Wiring` says
+  which code fills each one.
+- **Seams** (`Seams.kt` and `Device`) are the way to the network, the clock, the disk and the phone. No
+  test uses the real ones, except the tests of those.
 
 ## Rules
 
