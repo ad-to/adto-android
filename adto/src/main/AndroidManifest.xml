@@ -1,0 +1,23 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- No permission that asks the user anything, and no AD_ID: the SDK never
+         reads the advertising id. No content provider: the app starts the SDK.
+
+         ACCESS_NETWORK_STATE: whether the phone is on Wi-Fi or mobile data.
+         GET_COMMON_DATA: Huawei AppGallery asks for it before it gives the
+         install referrer. It means nothing on a phone without AppGallery. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="com.huawei.appmarket.service.commondata.permission.GET_COMMON_DATA" />
+
+    <!-- Android 11 and later hide other apps unless they are named here. All of
+         these are for the install referrer: the Play Store, the providers of
+         AppGallery and the vivo store, and Meta's apps. The Samsung and Xiaomi
+         libraries name their own stores. -->
+    <queries>
+        <package android:name="com.android.vending" />
+        <package android:name="com.facebook.katana" />
+        <package android:name="com.facebook.lite" />
+        <package android:name="com.instagram.android" />
+        <provider android:authorities="com.huawei.appmarket.commondata" />
+        <provider android:authorities="com.vivo.appstore.provider.referrer" />
+    </queries>
+</manifest>

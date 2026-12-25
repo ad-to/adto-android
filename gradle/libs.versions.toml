@@ -1,0 +1,54 @@
+[versions]
+# Android
+minSdk = "24"
+# Play asks apps for target API 36, so every app compiles with 36 or newer, and
+# it is what flutter_adto compiles the shared files with. Nothing here needs 37.
+compileSdk = "36"
+
+# Build. An app's build never sees these.
+agp = "9.5.3"
+kotlin = "2.5.0"
+apiValidator = "0.18.2"
+asm = "9.11.1"
+
+# What an app's build does see. Raising one is a breaking change: an app with an
+# older Kotlin compiler could no longer read the library. Level 2.2 works from
+# Kotlin 2.1.
+kotlinLevel = "2.2"
+# The standard library the POM asks for. Without this it is the compiler's own,
+# which a Kotlin 2.1 app cannot read.
+kotlinStdlib = "2.2.21"
+java = "11"
+
+coroutines = "1.11.0"
+installReferrer = "2.2"
+
+# Tests
+junit = "4.13.2"
+robolectric = "4.18.1"
+# Named by this Robolectric version for API 24 and 34. Change them with it.
+robolectricSdk24 = "7.0.0_r1-robolectric-r1-i7"
+robolectricSdk34 = "14-robolectric-10818077-i7"
+
+# The store libraries that an app adds by itself: for the tests and the R8 check only.
+samsungReferrer = "4.0.0"
+xiaomiReferrer = "1.0.0.7"
+
+[libraries]
+api-validator = { module = "org.jetbrains.kotlinx:binary-compatibility-validator", version.ref = "apiValidator" }
+asm-tree = { module = "org.ow2.asm:asm-tree", version.ref = "asm" }
+coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "coroutines" }
+coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "coroutines" }
+install-referrer = { module = "com.android.installreferrer:installreferrer", version.ref = "installReferrer" }
+junit = { module = "junit:junit", version.ref = "junit" }
+kotlin-gradle-plugin = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin", version.ref = "kotlin" }
+kotlin-metadata = { module = "org.jetbrains.kotlin:kotlin-metadata-jvm", version.ref = "kotlin" }
+robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectric" }
+robolectric-sdk24 = { module = "org.robolectric:android-all-instrumented", version.ref = "robolectricSdk24" }
+robolectric-sdk34 = { module = "org.robolectric:android-all-instrumented", version.ref = "robolectricSdk34" }
+samsung-referrer = { module = "store.galaxy.samsung.installreferrer:samsung_galaxystore_install_referrer", version.ref = "samsungReferrer" }
+xiaomi-referrer = { module = "com.miui.referrer:homereferrer", version.ref = "xiaomiReferrer" }
+
+[plugins]
+android-application = { id = "com.android.application", version.ref = "agp" }
+android-library = { id = "com.android.library", version.ref = "agp" }
