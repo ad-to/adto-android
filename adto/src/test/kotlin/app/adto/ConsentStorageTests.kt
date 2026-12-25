@@ -230,12 +230,38 @@ class ConsentStorageTests {
 
         launch()
         assertEquals(listOf("Could not clear activity saved before the opt-out"), h.now { Adto.diagnostics() }.startErrors)
-        assertEquals("Could not clear activity saved before the opt-out", answer(true))
+        assertEquals("the first screen tried again", "Opt-out saved but could not clear queued events", answer(true))
         assertSilent()
         h.storage.failDeletes.clear()
         h.storage.leftovers[StateFile.EVENT_QUEUE] = "{\"partial\":".toByteArray()
         assertRestartDenied()
         assertNull(h.storage.leftovers[StateFile.EVENT_QUEUE])
+    }
+
+    @Test
+    fun `events that could not be deleted are deleted when the user comes back, and then a yes counts`() {
+        for (fromEarlierLaunch in listOf(true, false)) {
+            h.transport.fail("/api/v1/events")
+            h.storage.failDeletes += StateFile.EVENT_QUEUE
+            leave(if (fromEarlierLaunch) savedNo else savedCustomer)
+            launch()
+            if (!fromEarlierLaunch) assertEquals("Opt-out saved but could not clear queued events", answer(false))
+            comeBack()
+            assertEquals("it still cannot", "Opt-out saved but could not clear queued events", answer(true))
+            assertTrue("old_event" in queue)
+
+            h.storage.failDeletes.clear()
+            h.transport.sent.clear()
+            comeBack()
+            assertEquals("", queue)
+            assertEquals(savedNo, state)
+            assertSilent()
+            h.transport.answer("/api/v1/events", "{}")
+            assertNull(answer(true))
+            send("new_event")
+            assertTrue("new_event" in sentEvents)
+            assertFalse("old" in sentEvents)
+        }
     }
 
     // --- a saved choice that cannot be read ---

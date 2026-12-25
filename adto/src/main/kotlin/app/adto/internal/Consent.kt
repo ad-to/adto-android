@@ -31,7 +31,8 @@ internal class Consent(private val core: Core) {
 
     /**
      * What the last opt-out could not do. Events from before it may still be on
-     * the disk, so no yes counts until an opt-out has gone through.
+     * the disk, so no yes counts until an opt-out has gone through: another one
+     * of the app, or this one at the next return to it.
      */
     private var unfinished: String? = null
 
@@ -76,8 +77,13 @@ internal class Consent(private val core: Core) {
         if (!cleared || !forgotten) unfinished = "Could not clear activity saved before the opt-out"
     }
 
-    /** One part that fails does not keep the others from their work. */
     fun deny(reply: Reply<Unit>) {
+        optOut()
+        reply.end(unfinished)
+    }
+
+    /** One part that fails does not keep the others from their work, and leaves the opt-out [unfinished]. */
+    private fun optOut() {
         core.reportNoLinkUntilNow()
         generation++
         permits.forEach { it.revoke() }
@@ -93,13 +99,12 @@ internal class Consent(private val core: Core) {
         attempt { core.telemetry.collectionOff() }
         val cleared = attempt { core.events.clear() }
         unfinished = when {
-            !saved -> NOT_SAVED
-            !cleared -> NOT_CLEARED
+            !saved -> "Could not save the collection opt-out"
+            !cleared -> "Opt-out saved but could not clear queued events"
             else -> null
         }
         // They may still have waited for the settings.
         attempt { core.letWaitingLinksThrough() }
-        reply.end(unfinished)
     }
 
     fun allow(reply: Reply<Unit>) {
@@ -119,13 +124,12 @@ internal class Consent(private val core: Core) {
 
     /**
      * The app is on the screen. A choice that could not be read may be readable
-     * now: true when it is. It starts nothing. A no that could not be saved is
-     * tried again, or the next process would not know of it.
+     * now: true when it is. It starts nothing. An opt-out that is [unfinished]
+     * is done again, all of it: the next process may not know of it, or events
+     * from before it are still on the disk.
      */
     fun readAgain(): Boolean {
-        if (unfinished == NOT_SAVED && attempt { state.deny() }) {
-            unfinished = if (attempt { core.events.clear() }) null else NOT_CLEARED
-        }
+        if (unfinished != null) optOut()
         if (!state.unreadable || answered || !state.read()) return false
         // It may have been a no while they came.
         core.reportNoLinkUntilNow()
@@ -142,11 +146,6 @@ internal class Consent(private val core: Core) {
     } catch (e: Throwable) {
         log.debug { "A part of the opt-out failed: ${e.javaClass.simpleName}" }
         false
-    }
-
-    private companion object {
-        const val NOT_SAVED = "Could not save the collection opt-out"
-        const val NOT_CLEARED = "Opt-out saved but could not clear queued events"
     }
 }
 

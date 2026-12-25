@@ -53,7 +53,7 @@ folder, or its path in `FLUTTER_ADTO_REPO`.
   and come back with `line.run { core -> … }`.
 - **The saved choice** (`SdkStateStore`) is read when `Core` is made, before any call. A file that
   cannot be read is not "nothing saved": collection is off, and the file is left alone. It is read again
-  when the app comes to the screen. A no that could not be saved is tried again then too.
+  when the app comes to the screen. An opt-out that could not finish is done again then too.
 - **The app's screens** (`AppStarts`). A process can run without a screen, for a push message or a job.
   Then nobody opened the app, and only the stored events of a registered install are sent. What Android
   says about activities from before the start is read from its source and not tried on a phone.
