@@ -81,6 +81,16 @@ class ServerClockTest {
     }
 
     @Test
+    fun `a note that cannot be true counts as none`() {
+        clock.observe(answer(3 * hour))
+        for (gap in listOf(Long.MAX_VALUE, Long.MIN_VALUE, 1_000_000_000_000_000)) {
+            assertEquals(mapOf("client_timestamp" to "2026-12-02T00:00:00.000Z"), clock.eventToSend(mapOf("client_timestamp" to at, EVENT_CLOCK_GAP to gap)))
+        }
+        val since1970 = 57 * 365 * 24 * hour
+        assertEquals(shiftIso(at, since1970), clock.eventToSend(mapOf("client_timestamp" to at, EVENT_CLOCK_GAP to since1970))["client_timestamp"])
+    }
+
+    @Test
     fun `while the time is unknown an event only loses its notes`() {
         val event = mapOf("client_timestamp" to at, EVENT_CLOCK_GAP to hour)
         assertEquals(mapOf("client_timestamp" to at), clock.eventToSend(event))

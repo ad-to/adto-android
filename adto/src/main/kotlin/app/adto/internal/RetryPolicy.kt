@@ -38,12 +38,15 @@ internal fun backoffDelayMs(attempt: Int, baseMs: Long = 1000, maxMs: Long = 60_
     return (full * (0.5 + random.nextDouble() * 0.5)).roundToLong().coerceAtMost(maxMs)
 }
 
+private const val LONGEST_PAUSE_MS = 24 * 3_600_000L
+
 /**
- * The pause that a `Retry-After` header asks for: seconds, or a date. A date is
- * on the server's clock, so [nowMs] has to be too. Null when it asks for none.
+ * The pause that a `Retry-After` header asks for: seconds, or a date, but a day
+ * at most. A date is on the server's clock, so [nowMs] has to be too. Null when
+ * it asks for none.
  */
 internal fun retryAfterMs(header: String?, nowMs: Long): Long? {
     val value = header?.trim()?.ifEmpty { null } ?: return null
-    value.toLongOrNull()?.let { return it.coerceIn(0, Long.MAX_VALUE / 1000) * 1000 }
-    return HttpDate.read(value)?.let { (it - nowMs).coerceAtLeast(0) }
+    if (value.all { it in '0'..'9' }) return (value.toLongOrNull() ?: Long.MAX_VALUE).coerceAtMost(LONGEST_PAUSE_MS / 1000) * 1000
+    return HttpDate.read(value)?.let { (it - nowMs).coerceIn(0, LONGEST_PAUSE_MS) }
 }

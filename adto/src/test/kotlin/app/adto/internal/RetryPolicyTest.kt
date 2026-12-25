@@ -41,10 +41,12 @@ class RetryPolicyTest {
         val now = 784_111_777_000 // Sun, 06 Nov 1994 08:49:37 GMT
         assertEquals(7000L, retryAfterMs("7", now))
         assertEquals(0L, retryAfterMs(" 0 ", now))
-        assertEquals(0L, retryAfterMs("-3", now))
         assertEquals(30_000L, retryAfterMs("Sun, 06 Nov 1994 08:50:07 GMT", now))
         assertEquals("in the past", 0L, retryAfterMs("Sun, 06 Nov 1994 08:00:00 GMT", now))
-        for (text in listOf(null, "", "soon", "Sun, 06 Foo 1994 08:50:07 GMT", "Sunday, 06-Nov-94 08:49:37 GMT")) assertNull(text, retryAfterMs(text, now))
-        assertTrue(retryAfterMs("${Long.MAX_VALUE}", now)!! > 0)
+        for (text in listOf(null, "", "soon", "-3", "1.5", "Sun, 06 Foo 1994 08:50:07 GMT", "Sunday, 06-Nov-94 08:49:37 GMT")) assertNull(text, retryAfterMs(text, now))
+        val day = 86_400_000L
+        for (text in listOf("86400", "86401", "${Long.MAX_VALUE}", "99999999999999999999", "Fri, 31 Dec 9999 23:59:59 GMT")) {
+            assertEquals(text, day, retryAfterMs(text, now))
+        }
     }
 }

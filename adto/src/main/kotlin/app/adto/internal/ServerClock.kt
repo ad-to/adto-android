@@ -11,6 +11,9 @@ internal const val EVENT_CLOCK_GAP = "_adto_clock_gap_ms"
 /** On a queued event: the gap that was known when the link in its `open_at` opened the app. Never sent. */
 internal const val OPEN_CLOCK_GAP = "_adto_open_clock_gap_ms"
 
+/** No phone is two hundred years off. Something else wrote such a note. */
+private const val CLOCK_GAP_MAX_MS = 200 * 366 * 86_400_000L
+
 /**
  * How far the phone's clock is from the server's, learned from every answer. A
  * phone with a wrong time would sign each request outside the server's window.
@@ -52,7 +55,7 @@ internal class ServerClock(private val phone: Clock) {
         sent -= OPEN_CLOCK_GAP
         if (!known) return sent
         fun shift(time: String, note: String) {
-            if (time in sent) sent[time] = shiftIso(sent[time], (event[note] as? Long) ?: offsetMs)
+            if (time in sent) sent[time] = shiftIso(sent[time], (event[note] as? Long)?.takeIf { it in -CLOCK_GAP_MAX_MS..CLOCK_GAP_MAX_MS } ?: offsetMs)
         }
         shift("client_timestamp", EVENT_CLOCK_GAP)
         shift("open_at", OPEN_CLOCK_GAP)
