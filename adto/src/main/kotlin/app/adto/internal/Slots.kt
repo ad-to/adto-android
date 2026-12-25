@@ -79,7 +79,10 @@ internal class ReferrerAnswer(
 )
 
 /** An install the server just accepted. */
-internal class RegisteredInstall(val install: AdtoInstall, val referrer: ReferrerAnswer)
+internal class RegisteredInstall(val install: AdtoInstall, val referrer: ReferrerAnswer) {
+    /** For a try it had before, the server answers what it said then, and does not look at the referrer of this one. */
+    val isReferrerUnseen get() = install.replayed && referrer.hasReferrer
+}
 
 /** The install referrer, and what is claimed after the registration. */
 internal interface ClaimsSlot {

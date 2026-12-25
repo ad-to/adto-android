@@ -169,6 +169,34 @@ class ReferrerConsentTests {
     }
 
     @Test
+    fun `a no at any step after a replayed registration leaves its referrer to one claim`() {
+        val claimedAt = mutableSetOf<String>()
+        for (steps in 0..60) {
+            val h = installHarness()
+            h.device.referrers += play
+            h.transport.answer(INSTALLS, Fixtures.wire("install-verdict-organic").replaceFirst("{", """{"replayed":true,"""))
+            val answer = h.transport.hold(INSTALLS)
+            h.open()
+            assertEquals(1, h.installs.size)
+            answer.release()
+            var before = -1
+            h.onLineAfter(steps) {
+                h.setEnabled(false)
+                it.line.post { before = h.claims.size }
+            }
+            h.advance(60_000)
+            assertEquals("$steps: none after the no", before, h.claims.size)
+            assertEquals("$steps", "tracked", h.savedInstall!!["status"])
+            assertEquals("$steps", before == 1, h.savedInstall!!["referrer_claimed"])
+            h.answer(true)
+            assertEquals("$steps: a yes has only what the next start finds", before, h.claims.size)
+            assertEquals("$steps", 1 - before, h.claimsOver(3).size)
+            claimedAt += if (before == 1) "before the no" else "after the yes"
+        }
+        assertEquals("both sides of it", 2, claimedAt.size)
+    }
+
+    @Test
     fun `a no and a yes at once, and a second yes, claim nothing twice`() {
         for (steps in 0..40) {
             val h = registered()

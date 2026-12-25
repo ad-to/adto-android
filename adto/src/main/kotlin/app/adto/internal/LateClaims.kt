@@ -44,7 +44,12 @@ internal class LateClaims(private val core: Core) : ClaimsSlot {
     }
 
     override fun afterRegistered(outcome: RegisteredInstall, generation: Int) {
-        late?.let { claimWhenRead(it, generation) }
+        if (outcome.isReferrerUnseen && outcome.referrer.isFinal) {
+            // Nothing better can come. One that is not final waits for the next start, which asks the stores again.
+            core.jobs.launch { claim(outcome.referrer, generation) }
+        } else {
+            late?.let { claimWhenRead(it, generation) }
+        }
     }
 
     override fun lateClaimAtStart(generation: Int) {

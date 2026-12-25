@@ -343,12 +343,87 @@ class ReferrerTests {
     }
 
     @Test
-    fun `a referrer on a registration that the server answered before is claimed once`() {
-        h.transport.answer(INSTALLS, Fixtures.wire("install-verdict-organic").replaceFirst("{", """{"replayed":true,"""))
+    fun `one that is not final, on a registration that the server answered before, is claimed once by the next start`() {
+        h.transport.answer(INSTALLS, replay)
         h.stores(hasAd, installerFailed)
         h.open()
         assertEquals(ad, h.installs.single()["install_referrer"])
+        assertEquals(emptyList<Any>(), h.claims)
         assertEquals(ad, claimsOver(3).single()["install_referrer"])
+    }
+
+    // --- a registration that the server had already answered ---
+
+    private val replay = Fixtures.wire("install-verdict-organic").replaceFirst("{", """{"replayed":true,""")
+
+    /** The first try leaves without the stores' answer, and its own answer gets lost. */
+    private fun loseTheFirstAnswer() {
+        h.stores(hasAd, installerFailed)
+        h.device.delays["storeReferrers"] = 7000
+        h.transport.fail(INSTALLS)
+        h.open()
+        h.advance(8000)
+        assertTrue(h.installs.isNotEmpty() && h.installs.none { "install_referrer" in it })
+        assertEquals("failed", h.savedInstall!!["status"])
+        h.transport.answer(INSTALLS, replay)
+        h.device.delays.clear()
+    }
+
+    @Test
+    fun `a final referrer that the server did not look at, because the first answer got lost, is claimed at once`() {
+        loseTheFirstAnswer()
+        h.stores(hasAd, installerHasTap)
+        h.transport.answer(CLAIM, upgraded())
+        h.advance(60_000)
+        assertEquals(tap, h.installs.last()["install_referrer"])
+        assertEquals("not what the first read had", listOf<Any?>(tap), h.referrersClaimed)
+        assertEquals("samsung", h.claims.single().json["referrer_store"])
+        assertEquals("ok", h.claims.single().json["referrer_status"])
+        assertEquals(true, h.savedInstall!!["referrer_claimed"])
+        assertEquals("upgraded", Adto.currentInstall?.claim)
+        h.advance(3_600_000)
+        assertEquals("once", 1, h.claims.size)
+        assertEquals(emptyList<Any>(), claimsOver(2))
+    }
+
+    @Test
+    fun `without a referrer there is nothing to claim after it`() {
+        loseTheFirstAnswer()
+        h.stores(StoreReferrer(ReferrerStatus.ORGANIC, isInstaller = true))
+        h.advance(60_000)
+        assertEquals("organic", h.installs.last()["referrer_status"])
+        assertEquals("tracked", h.savedInstall!!["status"])
+        assertEquals(true, h.savedInstall!!["referrer_claimed"])
+        assertEquals(emptyList<Any>(), h.claims + claimsOver(2))
+    }
+
+    @Test
+    fun `it stays open until the server has answered the claim`() {
+        // Each time the claim does not get there, or its answer does not get back before the process ends.
+        val ends = mapOf<String, Harness.() -> Unit>(
+            "before it is sent" to { transport.holdBeforeSend(CLAIM).also { open() }.let { assertEquals(1, it.waiting) } },
+            "before its answer" to { transport.hold(CLAIM).also { open() }.let { assertEquals(1, it.waiting) } },
+            "no connection" to { transport.fail(CLAIM).also { open() } },
+            "a server that is down" to { transport.answer(CLAIM, 503, "{}").also { open() } },
+        )
+        for ((name, run) in ends) {
+            val h = installHarness()
+            h.stores(hasAd)
+            h.transport.answer(INSTALLS, replay)
+            h.run()
+            assertEquals(name, listOf("tracked", "ok", false), listOf("status", "referrer_status", "referrer_claimed").map(h.savedInstall!!::get))
+            h.end()
+            // The next process has a server that answers.
+            h.transport.answer = { if (it.path == CLAIM) Answer(200, """{"claim":"unchanged"}""") else null }
+            h.transport.holdNoMore()
+            h.start()
+            h.starts.open()
+            h.settle()
+            assertEquals(name, listOf<Any?>(ad), h.referrersClaimed)
+            assertEquals(name, true, h.savedInstall!!["referrer_claimed"])
+            h.reopen()
+            assertEquals(name, emptyList<Any>(), h.claims)
+        }
     }
 
     @Test
