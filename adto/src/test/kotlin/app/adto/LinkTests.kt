@@ -15,7 +15,7 @@ import app.adto.testing.Fixtures
 import app.adto.testing.Harness
 import app.adto.testing.INSTALLS
 import app.adto.testing.PING
-import app.adto.testing.SmallLinkReports
+import app.adto.testing.linkHarness
 import app.adto.testing.listen
 import app.adto.testing.openWith
 import app.adto.testing.reported
@@ -44,7 +44,7 @@ class LinkTests {
     /** The registration and the ping go out at every first start. */
     private val Harness.pathsBesideTheInstall get() = transport.paths.filter { it != "POST $INSTALLS" && it != "POST $PING" }
 
-    private val h = SmallLinkReports.harness()
+    private val h = linkHarness()
     private val clicks = h.listen()
     private val spring = "https://demo.adto.app/spring"
     private val summer = "https://demo.adto.app/summer"
@@ -646,20 +646,6 @@ class LinkTests {
         h.settle()
         assertTrue(initial.isDone)
         assertEquals("summer", inApp.result?.slug)
-    }
-
-    @Test
-    fun `the real slot without reports gives the app its links`() {
-        val h = Harness()
-        val clicks = h.listen()
-        h.start()
-        h.openWith(spring)
-        h.settle()
-        assertEquals(listOf("spring"), clicks.slugs)
-        assertEquals("spring", h.now { Adto.getInitialLink() }?.slug)
-        assertEquals("summer", h.now { Adto.handleUrl(summer) }?.slug)
-        assertEquals(listOf("GET $settingsPath"), h.pathsBesideTheInstall)
-        assertEquals("the default answers", AdtoError.Type.UNKNOWN, (h.call { Adto.resolveLink("demo", "x") }.also { h.settle() }.error as AdtoError).type)
     }
 
     @Test

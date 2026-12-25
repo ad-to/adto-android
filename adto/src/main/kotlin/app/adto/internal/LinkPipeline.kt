@@ -8,31 +8,6 @@ import java.util.Date
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
-/** What a link tells the server and asks it. */
-internal interface LinkReports {
-    /**
-     * On the line, once for each link that may be reported. It must not wait,
-     * so it only starts what it sends, for work of [generation]. [link] has its
-     * [name][ArrivedLink.name], with an empty account when nobody knows it.
-     *
-     * They come in the order the links arrived. While the account of one is
-     * looked up, for 1.5 seconds at most, the newer ones wait for it.
-     */
-    fun report(link: ArrivedLink, generation: Int)
-
-    /**
-     * For jobs: what the server knows about a link, for work of [generation]: null after an opt-out.
-     * The app waits for it, but not longer than [timeoutMs].
-     */
-    suspend fun resolve(name: LinkName, timeoutMs: Long, generation: Int): AdtoLinkResolution?
-}
-
-/** Until the reports are built: links reach the app, and the server hears nothing. */
-internal class NoLinkReports : LinkReports {
-    override fun report(link: ArrivedLink, generation: Int) = Unit
-    override suspend fun resolve(name: LinkName, timeoutMs: Long, generation: Int): AdtoLinkResolution? = null
-}
-
 /** A link on its way to the app. On the line only. */
 internal class ArrivedLink(
     val url: String,
@@ -84,7 +59,7 @@ internal class ArrivedLink(
  */
 internal class LinkPipeline(
     private val core: Core,
-    private val reports: LinkReports = NoLinkReports(),
+    private val reports: LinkReports = ServerLinkReports(core),
 ) : LinkSlot {
     private val log = core.parts.log
     private val clock = core.parts.clock
