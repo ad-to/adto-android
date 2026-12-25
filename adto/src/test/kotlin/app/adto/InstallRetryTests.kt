@@ -559,6 +559,20 @@ class InstallRetryTests {
     }
 
     @Test
+    fun `events of a start in the background name the install of its own file, whatever the state says`() {
+        for (state in listOf("""{"install_id":"old"}""", "{}")) {
+            save("tracked", 1, begunMsAgo = 1000, more = ""","install_id":"new"""")
+            h.storage.put(StateFile.SDK_STATE, state)
+            h.storage.put(StateFile.EVENT_QUEUE, """{"event_id":"e","name":"stored","client_timestamp":"2026-12-25T09:00:00.000Z"}""" + "\n")
+            h.relaunch()
+            h.settle()
+            assertEquals(state, "new", h.transport.sentTo(EVENTS).single().json["install_id"])
+            assertTrue(state, "\"new\"" in h.storage.text(StateFile.SDK_STATE)!!)
+            assertEquals(state, 0, h.installs.size)
+        }
+    }
+
+    @Test
     fun `an event that is ready before the time of the install is known does not name another phone's install`() {
         restore()
         // Longer than the start waits for the account's settings.

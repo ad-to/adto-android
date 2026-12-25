@@ -220,7 +220,10 @@ internal class InstallRegistrar(private val core: Core) : InstallSlot {
             val state = look(installedAt) ?: return@run false
             // The file says which install it is about, and the phone does not say whether that is this one.
             if (installedAt == null && state.firstInstallTime != null) return@run false
-            !registeredThisProcess && saved.isSettled
+            if (registeredThisProcess || !saved.isSettled) return@run false
+            // Its own file is written first, so where the two differ it has the newer id.
+            state.installId?.let(core.state::setInstallId)
+            true
         }
     }
 

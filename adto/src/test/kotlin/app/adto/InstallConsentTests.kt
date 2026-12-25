@@ -381,4 +381,20 @@ class InstallConsentTests {
         h.settle()
         assertEquals(1L, h.installs.single()["attempt"])
     }
+
+    @Test
+    fun `a no and a yes in one turn at any step still register the install once`() {
+        for (steps in 0..40) {
+            val h = installHarness()
+            h.start()
+            h.starts.open()
+            h.onLineAfter(steps) {
+                h.setEnabled(false)
+                h.setEnabled(true)
+            }
+            h.advance(20_000)
+            assertEquals("$steps", "tracked", h.savedInstall!!["status"])
+            assertEquals("$steps", 1, h.installs.map { it["install_attempt_id"] }.distinct().size)
+        }
+    }
 }
