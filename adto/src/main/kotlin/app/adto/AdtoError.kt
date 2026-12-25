@@ -14,6 +14,7 @@ public class AdtoError internal constructor(
     public val details: Map<String, Any?>? = null,
     cause: Throwable? = null,
 ) : Exception(message, cause) {
+    /** Later versions may add values: have an `else` in a `when`, and a `default` in a `switch`. */
     public enum class Type {
         /** The server refused the request. */
         API,

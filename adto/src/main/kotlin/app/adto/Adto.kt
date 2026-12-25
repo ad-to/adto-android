@@ -36,8 +36,8 @@ public object Adto {
 
     /** Turns collection on or off and saves the choice. Fails if an opt-out could not be saved or finished. */
     @JvmStatic
-    public fun setEnabled(enabled: Boolean, callback: AdtoCallback<Unit>?) {
-        sdk.ask(callback) { core, reply -> core.setEnabled(enabled, reply) }
+    public fun setEnabled(enabled: Boolean, completion: AdtoCompletion?) {
+        sdk.ask(completion?.asCallback()) { core, reply -> core.setEnabled(enabled, reply) }
     }
 
     /** Whether collection is on now. */
@@ -64,10 +64,10 @@ public object Adto {
         sdk.askOr(Unit) { core, reply -> core.telemetry.logout(reply) }
     }
 
-    /** Forgets the customer, then sends what is queued. Answers when that send has ended. */
+    /** Forgets the customer, then sends what is queued. Completes when that send has ended, and never with an error. */
     @JvmStatic
-    public fun logout(callback: AdtoCallback<Unit>?) {
-        sdk.askOr(Unit, callback) { core, reply -> core.telemetry.logout(reply) }
+    public fun logout(completion: AdtoCompletion?) {
+        sdk.askOr(Unit, completion?.asCallback()) { core, reply -> core.telemetry.logout(reply) }
     }
 
     /**
@@ -103,10 +103,10 @@ public object Adto {
         sdk.askOr(Unit) { core, reply -> core.telemetry.flush(reply) }
     }
 
-    /** Sends queued events now. Answers when that send has ended. */
+    /** Sends queued events now. Completes when that send has ended, and never with an error. */
     @JvmStatic
-    public fun flush(callback: AdtoCallback<Unit>?) {
-        sdk.askOr(Unit, callback) { core, reply -> core.telemetry.flush(reply) }
+    public fun flush(completion: AdtoCompletion?) {
+        sdk.askOr(Unit, completion?.asCallback()) { core, reply -> core.telemetry.flush(reply) }
     }
 
     /**

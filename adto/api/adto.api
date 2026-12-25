@@ -9,7 +9,7 @@ public final class app/adto/Adto {
 	public static synthetic fun createReferralLink$default (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public static final fun diagnostics (Lapp/adto/AdtoCallback;)V
 	public static final synthetic fun diagnostics (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public static final fun flush (Lapp/adto/AdtoCallback;)V
+	public static final fun flush (Lapp/adto/AdtoCompletion;)V
 	public static final synthetic fun flush (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static final fun getAttributionData (Lapp/adto/AdtoCallback;)V
 	public static final synthetic fun getAttributionData (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -24,12 +24,12 @@ public final class app/adto/Adto {
 	public static final fun initialize (Landroid/content/Context;Lapp/adto/AdtoConfig;)V
 	public static final fun isEnabled (Lapp/adto/AdtoCallback;)V
 	public static final synthetic fun isEnabled (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public static final fun logout (Lapp/adto/AdtoCallback;)V
+	public static final fun logout (Lapp/adto/AdtoCompletion;)V
 	public static final synthetic fun logout (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static final fun onNewIntent (Landroid/content/Intent;)V
 	public static final fun resolveLink (Ljava/lang/String;Ljava/lang/String;Lapp/adto/AdtoCallback;)V
 	public static final synthetic fun resolveLink (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public static final fun setEnabled (ZLapp/adto/AdtoCallback;)V
+	public static final fun setEnabled (ZLapp/adto/AdtoCompletion;)V
 	public static final synthetic fun setEnabled (ZLkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static final fun trackConversion (Lapp/adto/AdtoConversion;)V
 	public static final fun trackEvent (Ljava/lang/String;)V
@@ -125,6 +125,11 @@ public final class app/adto/AdtoCollection : java/lang/Enum {
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
 	public static fun valueOf (Ljava/lang/String;)Lapp/adto/AdtoCollection;
 	public static fun values ()[Lapp/adto/AdtoCollection;
+}
+
+public abstract interface class app/adto/AdtoCompletion {
+	public abstract fun onComplete ()V
+	public abstract fun onError (Lapp/adto/AdtoError;)V
 }
 
 public final class app/adto/AdtoConfig {

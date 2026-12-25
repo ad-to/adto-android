@@ -1,7 +1,7 @@
 package app.adto.internal
 
 import app.adto.Adto
-import app.adto.AdtoCallback
+import app.adto.AdtoCompletion
 import app.adto.AdtoError
 import app.adto.AdtoInstall
 import app.adto.AdtoLinkClick
@@ -78,8 +78,8 @@ class LineTest {
         val consent = Any()
         var lastConsent = true
         var consents = 0
-        val answered = object : AdtoCallback<Unit> {
-            override fun onSuccess(value: Unit) = answers.countDown()
+        val answered = object : AdtoCompletion {
+            override fun onComplete() = answers.countDown()
             override fun onError(error: AdtoError) = Unit
         }
 
@@ -158,8 +158,8 @@ class LineTest {
             val failed = runBlocking { withTimeout(5000) { runCatching { Adto.setEnabled(false) } } }
             assertEquals(AdtoError.Type.UNKNOWN, (failed.exceptionOrNull() as AdtoError).type)
             val told = CountDownLatch(1)
-            Adto.setEnabled(false, object : AdtoCallback<Unit> {
-                override fun onSuccess(value: Unit) = Unit
+            Adto.setEnabled(false, object : AdtoCompletion {
+                override fun onComplete() = Unit
                 override fun onError(error: AdtoError) = told.countDown()
             })
             assertTrue(told.await(5, TimeUnit.SECONDS))

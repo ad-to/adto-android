@@ -10,7 +10,8 @@ sends nothing yet. If your app is written in Flutter or React Native, use
 ## What works now
 
 - The public API, `app.adto.Adto`, from Kotlin and from Java: every call can be made from any thread
-  and is handled in order. `Adto.diagnostics()` says why the SDK did not start. Links, installs and
+  and is handled in order. In Java, a call that gives nothing back takes an `AdtoCompletion`, and the
+  others take an `AdtoCallback`. `Adto.diagnostics()` says why the SDK did not start. Links, installs and
   events do nothing yet: the calls answer with nothing, or fail with "This version cannot do that
   yet". The choice of `setEnabled` is not saved yet.
 - Reading the phone, inside the library: the app's version, install times and certificate, the

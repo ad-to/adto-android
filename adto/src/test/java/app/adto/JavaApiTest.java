@@ -44,6 +44,27 @@ public class JavaApiTest {
         }
     }
 
+    private static final class Done implements AdtoCompletion {
+        int times;
+        final List<AdtoError> errors = new ArrayList<>();
+
+        @Override
+        public void onComplete() {
+            times++;
+        }
+
+        @Override
+        public void onError(AdtoError error) {
+            errors.add(error);
+        }
+    }
+
+    private void only(Done done) {
+        harness.settle();
+        assertEquals(Collections.emptyList(), done.errors);
+        assertEquals(1, done.times);
+    }
+
     private <T> T only(Answer<T> answer) {
         harness.settle();
         assertEquals(Collections.emptyList(), answer.errors);
@@ -73,7 +94,7 @@ public class JavaApiTest {
     public void everyCall() {
         start();
 
-        Answer<Unit> off = new Answer<>();
+        Done off = new Done();
         Adto.setEnabled(false, off);
         only(off);
         Answer<Boolean> enabled = new Answer<>();
@@ -104,11 +125,11 @@ public class JavaApiTest {
                 .transactionType(AdtoTransactionType.PURCHASE)
                 .metadata(Collections.singletonMap("plan", "year"))
                 .build());
-        Answer<Unit> flushed = new Answer<>();
+        Done flushed = new Done();
         Adto.flush(flushed);
         only(flushed);
         Adto.flush(null);
-        Answer<Unit> loggedOut = new Answer<>();
+        Done loggedOut = new Done();
         Adto.logout(loggedOut);
         only(loggedOut);
         Adto.logout(null);
@@ -154,6 +175,10 @@ public class JavaApiTest {
         Answer<AdtoDiagnostics> diagnostics = new Answer<>();
         Adto.diagnostics(diagnostics);
         assertEquals(Collections.singletonList("a warning"), only(diagnostics).getWarnings());
+        // One that takes anything fits every call.
+        Answer<Object> anything = new Answer<>();
+        Adto.diagnostics(anything);
+        assertEquals(diagnostics.values, Collections.singletonList(only(anything)));
 
         assertEquals(
                 Arrays.asList(
@@ -161,7 +186,7 @@ public class JavaApiTest {
                         "identify 4711", "event opened null", "event opened {count=3}", "screen home null", "screen item {id=42}",
                         "conversion 9.99", "flush", "flush", "logout", "logout", "arrive SYSTEM https://demo.adto.app/x",
                         "initialLink", "handleUrl https://demo.adto.app/spring", "attribution",
-                        "createLink spring", "createReferralLink 4711 null", "resolveLink demo/spring", "diagnostics"),
+                        "createLink spring", "createReferralLink 4711 null", "resolveLink demo/spring", "diagnostics", "diagnostics"),
                 slots.getCalls());
     }
 
@@ -199,6 +224,12 @@ public class JavaApiTest {
         assertNull(error.getRequestId());
         Map<String, Object> details = error.getDetails();
         assertNull(details);
+
+        Done off = new Done();
+        Adto.setEnabled(false, off);
+        harness.settle();
+        assertEquals(0, off.times);
+        assertEquals("Adto is not initialized", off.errors.get(0).getMessage());
     }
 
     @Test
