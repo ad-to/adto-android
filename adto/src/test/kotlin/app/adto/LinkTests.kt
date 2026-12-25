@@ -1,5 +1,6 @@
 package app.adto
 
+import android.content.Intent
 import app.adto.device.StateFile
 import app.adto.internal.ArrivedLink
 import app.adto.internal.LinkName
@@ -9,6 +10,7 @@ import app.adto.internal.LinkSource
 import app.adto.internal.Storage
 import app.adto.internal.Wiring
 import app.adto.internal.toLinkResolution
+import app.adto.testing.FakeAppStarts
 import app.adto.testing.Fixtures
 import app.adto.testing.Harness
 import app.adto.testing.SmallLinkReports
@@ -452,6 +454,25 @@ class LinkTests {
         answer.complete(Fixtures.wireObject("resolution").toLinkResolution())
         h.settle()
         assertSame(click, h.now { Adto.getInitialLink() })
+    }
+
+    @Test
+    fun `the reports hear where a link came from`() {
+        val referrers = mutableListOf<String?>()
+        val told = object : LinkReports {
+            override fun report(link: ArrivedLink, generation: Int) {
+                referrers += link.launchReferrer
+            }
+
+            override suspend fun resolve(name: LinkName, timeoutMs: Long, generation: Int) = null
+        }
+        val h = Harness(Wiring(links = { LinkPipeline(it, told) }))
+        fun from(url: String, referrer: String) = FakeAppStarts.link(url).putExtra(Intent.EXTRA_REFERRER_NAME, referrer)
+        h.start()
+        h.starts.started(h.starts.activityCreated(from(spring, "android-app://com.example")))
+        h.starts.newIntent(from(summer, "https://example.org/page"))
+        h.now { Adto.handleUrl("https://demo.adto.app/autumn") }
+        assertEquals(listOf("android-app://com.example", "https://example.org/page", null), referrers)
     }
 
     /** Reports that go wrong in every way they can. */
