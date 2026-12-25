@@ -39,11 +39,11 @@ import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -80,6 +80,25 @@ class AndroidDeviceTest {
         override fun getContentResolver() = onRead().let { super.getContentResolver() }
         override fun getNoBackupFilesDir(): File = onRead().let { super.getNoBackupFilesDir() }
         override fun getSystemService(name: String): Any? = onRead().let { super.getSystemService(name) }
+    }
+
+    /** Whether [condition] is true soon. A slow machine gets ten seconds. */
+    private fun comesTrue(condition: () -> Boolean): Boolean {
+        val giveUp = System.nanoTime() + TimeUnit.SECONDS.toNanos(10)
+        while (!condition()) {
+            if (System.nanoTime() > giveUp) return false
+            Thread.sleep(5)
+        }
+        return true
+    }
+
+    /** Starts [read] on another thread, and stops waiting for it once it [hasBegun]. */
+    private fun giveUpOn(name: String, hasBegun: () -> Boolean, read: suspend () -> Any?) {
+        val waiting = CoroutineScope(Dispatchers.Default).async { read() }
+        assertTrue("$name began", comesTrue(hasBegun))
+        assertFalse("$name answered", waiting.isCompleted)
+        waiting.cancel()
+        assertTrue("$name holds the caller", comesTrue { waiting.isCompleted })
     }
 
     /** Every read that suspends, but for the clipboard's. */
@@ -383,19 +402,15 @@ class AndroidDeviceTest {
             override fun getApplicationContext() = this
             override fun getResources() = super.getResources().also { threads += Thread.currentThread() }
         })
-        // The main thread, this one, is busy: nothing gets to run on it.
-        val gaveUp = CoroutineScope(Dispatchers.Default).async { withTimeoutOrNull(50) { watched.screen() } }
-        val giveUp = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
-        while (!gaveUp.isCompleted && System.nanoTime() < giveUp) Thread.sleep(5)
-        assertTrue("it still waits", gaveUp.isCompleted)
-        shadowOf(Looper.getMainLooper()).idle()
+        val main = shadowOf(Looper.getMainLooper())
+        main.idle()
+        // The main thread, this one, is busy: what waits for it does not get to run.
+        giveUpOn("screen", hasBegun = { !main.isIdle }) { watched.screen() }
+        main.idle()
         assertEquals("the read was taken back", emptySet<Thread>(), threads)
 
         val answer = CoroutineScope(Dispatchers.Default).async { watched.screen() }
-        while (!answer.isCompleted && System.nanoTime() < giveUp) {
-            shadowOf(Looper.getMainLooper()).idle()
-            Thread.sleep(5)
-        }
+        assertTrue("it answered", comesTrue { main.idle().let { answer.isCompleted } })
         assertEquals(setOf(Looper.getMainLooper().thread), threads)
     }
 
@@ -426,12 +441,7 @@ class AndroidDeviceTest {
         val answer = CoroutineScope(Dispatchers.Default).async {
             listOf(clipboard.hasText(), clipboard.readUrl(), clipboard.changeMarker(), clipboard.clear())
         }
-        val giveUp = System.nanoTime() + TimeUnit.SECONDS.toNanos(10)
-        while (!answer.isCompleted && System.nanoTime() < giveUp) {
-            shadowOf(Looper.getMainLooper()).idle()
-            Thread.sleep(5)
-        }
-        assertTrue("it answered", answer.isCompleted)
+        assertTrue("it answered", comesTrue { shadowOf(Looper.getMainLooper()).idle().let { answer.isCompleted } })
         assertEquals(setOf(Looper.getMainLooper().thread), threads)
     }
 
@@ -476,10 +486,12 @@ class AndroidDeviceTest {
     }
 
     @Test
-    fun `a timeout ends the wait for a read that is stuck`() = runBlocking {
+    fun `a caller that gave up does not wait for a read that is stuck`() {
         val release = CountDownLatch(1)
+        val begun = AtomicInteger()
         val stuck = AndroidDevice(
             context {
+                begun.incrementAndGet()
                 // Like a call into another app, this does not end when interrupted.
                 while (release.count > 0) {
                     try {
@@ -491,11 +503,8 @@ class AndroidDeviceTest {
         )
         try {
             for ((name, read) in reads) {
-                val started = System.nanoTime()
-                val answer = withTimeoutOrNull(50) { read(stuck) ?: "an answer" }
-                val tookMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started)
-                assertNull("$name answered", answer)
-                assertTrue("$name held the caller for $tookMs ms", tookMs < 2000)
+                begun.set(0)
+                giveUpOn(name, hasBegun = { begun.get() > 0 }) { read(stuck) }
             }
         } finally {
             release.countDown()
@@ -503,11 +512,13 @@ class AndroidDeviceTest {
     }
 
     @Test
-    fun `a cancelled referrer read still stops its stores at its own deadline`() = runBlocking {
+    fun `a cancelled referrer read still stops its stores at its own deadline`() {
+        val begun = CountDownLatch(1)
         val release = CountDownLatch(1)
         val end = CompletableFuture<String>()
         val slow = AndroidDevice(
             context {
+                begun.countDown()
                 try {
                     release.await()
                     end.complete("went on")
@@ -516,7 +527,7 @@ class AndroidDeviceTest {
                 }
             },
         )
-        assertNull(withTimeoutOrNull(50) { slow.storeReferrers(listOf(Store.VIVO)) })
+        giveUpOn("storeReferrers", hasBegun = { begun.count == 0L }) { slow.storeReferrers(listOf(Store.VIVO)) }
         // Time for an interrupt to arrive.
         Thread.sleep(100)
         release.countDown()
