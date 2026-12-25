@@ -155,10 +155,14 @@ class EventTests {
     fun `an event that is too large is dropped, and the log says why without its values`() {
         open()
         Adto.trackEvent("secret-name", mapOf("secret-key" to "secret-value".repeat(4000)))
+        // Small in memory, because all of its lists are the same few, and longer as text than any phone can hold.
+        val endless = mapOf("secret-key" to (1..30).fold(listOf<Any>("secret-value")) { list, _ -> listOf(list, list, list) })
+        Adto.trackEvent("secret-name", endless)
+        Adto.trackConversion(purchase(1.0).eventName("secret-name").metadata(endless).build())
         Adto.trackEvent("next")
         flush()
         assertEquals(listOf("next"), names())
-        assertEquals(1, h.log.debugged.count { "larger than 32 KB" in it })
+        assertEquals(3, h.log.debugged.count { "larger than 32 KB" in it })
         assertEquals(emptyList<String>(), (h.log.debugged + h.log.warnings).filter { "secret" in it })
     }
 

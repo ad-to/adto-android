@@ -3,7 +3,7 @@ package app.adto
 import android.content.Context
 import android.content.Intent
 import app.adto.internal.Sdk
-import app.adto.internal.jsonSafeMetadata
+import app.adto.internal.eventMetadata
 import app.adto.internal.screenParams
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emitAll
@@ -84,7 +84,7 @@ public object Adto {
     @JvmStatic
     @JvmOverloads
     public fun trackEvent(name: String, data: Map<String, Any?>? = null) {
-        val copy = jsonSafeMetadata(data)
+        val copy = eventMetadata(data)
         sdk.post { it.telemetry.trackEvent(name, copy) }
     }
 

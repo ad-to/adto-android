@@ -1,5 +1,6 @@
 package app.adto.internal
 
+import app.adto.AdtoLinkRequest
 import java.math.BigDecimal
 import java.math.BigInteger
 import java.util.Date
@@ -93,5 +94,54 @@ class EventMetadataTest {
         var deep: Any = "end"
         repeat(1000) { deep = listOf(deep) }
         Json.write(jsonSafeMetadata(mapOf("deep" to deep)))
+    }
+
+    @Test
+    fun `the copy of an event's data ends when it is too large`() {
+        // Small in memory, because all of its lists are the same few, and longer as text than any phone can hold.
+        val endlessList = (1..30).fold(listOf<Any>(1)) { list, _ -> listOf(list, list, list) }
+        val endlessMap = (1..30).fold(mapOf<Any, Any>("a" to 1)) { map, _ -> mapOf("a" to map, 2 to map) }
+        for (endless in listOf(endlessList, endlessMap)) {
+            val size = Json.write(eventMetadata(mapOf("x" to endless))).length
+            assertTrue("$size", size in EventQueue.MAX_EVENT_BYTES + 1..3 * EventQueue.MAX_EVENT_BYTES)
+        }
+    }
+
+    @Test
+    fun `data that fits is copied whole, to the last byte`() {
+        val throwing = Iterable<Any> { sequence { yield("x".repeat(40_000)); error("bad value") }.iterator() }
+        val failsLate = listOf("x".repeat(20_000), object : CharSequence by "" {
+            override fun toString(): String = error("bad value")
+        })
+        fun filled(text: String) = mapOf(
+            "text" to text,
+            "short texts" to List(100) { "a" },
+            "short keys" to (1..100).associate { "k$it" to 1 },
+            "fails late" to failsLate,
+            "é😀\n\"" to listOf(null, true, 7, 0.5, emptyList<Any>(), emptyMap<String, Any>(), listOf(1), mapOf("a" to 1, "b" to 2)),
+            "left out" to throwing,
+            "left out too" to List(20_000) { "x" },
+            "nulls" to listOf(Opaque(), Double.NaN, throwing),
+            1 to "x".repeat(20_000),
+            "1" to "x".repeat(20_000 - 1),
+            // A count that is too high would leave this one out.
+            "z" to 1,
+        )
+        val room = EventQueue.MAX_EVENT_BYTES - Json.write(jsonSafeMetadata(filled(""))).toByteArray().size
+        for (text in listOf("x".repeat(room), "é".repeat(room / 2), "😀".repeat(room / 4), "\n".repeat(room / 2))) {
+            val data = filled(text)
+            assertEquals(jsonSafeMetadata(data), eventMetadata(data))
+        }
+        // Nothing but short values, where the marks between them are most of the text.
+        val list = mapOf("k" to List((EventQueue.MAX_EVENT_BYTES - 7) / 2) { 1 })
+        assertEquals(EventQueue.MAX_EVENT_BYTES - 1, Json.write(list).length)
+        assertEquals(jsonSafeMetadata(list), eventMetadata(list))
+    }
+
+    @Test
+    fun `the data of a link has no such limit`() {
+        val large = mapOf("a" to "x".repeat(100_000), "b" to "x".repeat(100_000))
+        assertEquals(large, jsonSafeMetadata(large))
+        assertEquals(large, AdtoLinkRequest.Builder("spring").metadata(large).build().metadata)
     }
 }

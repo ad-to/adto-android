@@ -1,6 +1,6 @@
 package app.adto
 
-import app.adto.internal.jsonSafeMetadata
+import app.adto.internal.eventMetadata
 
 /** A purchase, renewal, refund or cancellation, for [Adto.trackConversion]. */
 public class AdtoConversion private constructor(builder: Builder) {
@@ -66,7 +66,7 @@ public class AdtoConversion private constructor(builder: Builder) {
         public fun transactionType(value: AdtoTransactionType): Builder = apply { transactionType = value }
 
         /** May hold what [Adto.trackEvent] takes, and is copied like it. */
-        public fun metadata(value: Map<String, Any?>?): Builder = apply { metadata = jsonSafeMetadata(value) }
+        public fun metadata(value: Map<String, Any?>?): Builder = apply { metadata = eventMetadata(value) }
 
         public fun build(): AdtoConversion = AdtoConversion(this)
     }
