@@ -81,6 +81,11 @@ internal class ServerSettings(
         val query = app?.let { "?package=${encodeQueryPart(it)}" }.orEmpty()
         val answer = core.api.report(ApiRequest("GET", "/api/v1/sdk-config$query", "Failed to read the app settings"), generation) ?: return null
         val settings = answer.body.toSdkSettings()
+        // An empty answer, or one that is about something else, would be kept as settings with all the defaults.
+        if (settings.appId.isEmpty()) {
+            core.parts.log.debug { "The app settings were not read: the answer names no app" }
+            return null
+        }
         return core.line.run {
             if (!it.canSend(generation)) return@run null
             store.save(settings)

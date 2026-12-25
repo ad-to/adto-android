@@ -107,6 +107,34 @@ class SettingsTests {
     }
 
     @Test
+    fun `an answer that names no app is no settings`() {
+        for (body in listOf("", "{}", """{"ok":true}""", """{"app_id":""}""", """{"app_id":7}""")) {
+            h.transport.answer(path, body)
+            h.relaunch(Harness.config().build())
+            slots.calls.clear()
+            h.starts.open()
+            h.settle()
+            assertEquals(body, 1, h.transport.sent.size)
+            assertEquals("the work begins", begun, slots.calls)
+            assertNull(body, h.storage.text(StateFile.SERVER_CONFIG))
+            assertNull(body, current)
+        }
+    }
+
+    @Test
+    fun `an answer that comes after an opt-out is not kept`() {
+        val hold = h.transport.hold(path)
+        open()
+        assertEquals("on its way", 1, h.transport.sent.size)
+        Adto.setEnabled(false, null)
+        h.settle()
+        hold.release()
+        h.settle()
+        assertNull(h.storage.text(StateFile.SERVER_CONFIG))
+        assertNull(current)
+    }
+
+    @Test
     fun `old settings do not hold the start and are read again beside it`() {
         save(IsoTime.write(FakeClock.START_MS - 3_600_000))
         val hold = h.transport.hold(path)
