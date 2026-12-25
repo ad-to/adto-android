@@ -306,15 +306,19 @@ class AndroidDeviceTest {
     @Test
     fun `knows the app's main process`() {
         val main = context.applicationInfo.processName
-        val recent = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
-        fun isMain(name: String): Boolean {
-            if (recent) ShadowApplication.setProcessName(name)
-            val commandLine = File.createTempFile("cmdline", null).apply { writeText("$name\u0000\u0000\u0000") }
-            return AndroidDevice(context, commandLine = commandLine).isMainProcess()
-        }
+        fun isMain(name: String?) = AndroidDevice(context, processName = { name }).isMainProcess()
         assertTrue(isMain(main))
         assertFalse(isMain("$main:push"))
-        if (!recent) assertTrue("no answer", AndroidDevice(context, commandLine = File("/no/such/file")).isMainProcess())
+        assertTrue("no answer", isMain(null))
+        assertTrue("no such call", AndroidDevice(context, processName = { throw NoSuchMethodException() }).isMainProcess())
+    }
+
+    @Test
+    fun `asks Android itself for the process's name`() {
+        ShadowApplication.setProcessName("app:push")
+        assertFalse(device.isMainProcess())
+        ShadowApplication.setProcessName(context.applicationInfo.processName)
+        assertTrue(device.isMainProcess())
     }
 
     @Test

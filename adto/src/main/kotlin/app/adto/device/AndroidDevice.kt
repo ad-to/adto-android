@@ -34,8 +34,8 @@ internal class AndroidDevice(
      * and end when idle.
      */
     private val threads: ExecutorService = Executors.newCachedThreadPool(AdtoDevice.DaemonThreadFactory()),
-    /** Says the process's name, on an Android that has no call for it. */
-    private val commandLine: File = File("/proc/self/cmdline"),
+    /** The name of this process; null when Android does not say it. */
+    private val processName: () -> String? = ::currentProcessName,
 ) : Device {
     // Null while the application object is still being created.
     private val context: Context = context.applicationContext ?: context
@@ -55,13 +55,6 @@ internal class AndroidDevice(
         val process = orNull { processName() } ?: return true
         return process == orNull { context.applicationInfo.processName }
     }
-
-    private fun processName(): String? =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            Application.getProcessName()
-        } else {
-            commandLine.readText().substringBefore('\u0000').trim().ifEmpty { null }
-        }
 
     override fun language(): String? = orNull { languageCode(resources.configuration.locales[0]) }
 
@@ -255,6 +248,16 @@ private inline fun <T> orNull(block: () -> T): T? = try {
 } catch (_: Throwable) {
     null
 }
+
+/** Without reading a file or asking another process: this runs on the main thread, in the app's own start. */
+@SuppressLint("PrivateApi", "DiscouragedPrivateApi")
+private fun currentProcessName(): String? =
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+        Application.getProcessName()
+    } else {
+        // The same call, before it was public. These versions of Android do not hold back what is hidden.
+        Class.forName("android.app.ActivityThread").getMethod("currentProcessName").invoke(null) as String?
+    }
 
 private fun String?.orNullIfBlank(): String? = this?.trim()?.ifEmpty { null }
 
