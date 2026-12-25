@@ -192,6 +192,8 @@ internal class InstallRegistrar(private val core: Core) : InstallSlot {
         if (!saved.beginRecovery(lostInstallId)) return
         log.debug { "The server does not know this install any more. It is registered again" }
         core.state.setInstallId(null)
+        // Its waits begin anew too: those before were for another registration.
+        retries = 0
         startTry()
     }
 

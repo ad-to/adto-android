@@ -127,6 +127,24 @@ class RecoveryTests {
     }
 
     @Test
+    fun `the pauses of a recovery begin with the shortest`() {
+        h.transport.answer(INSTALLS, 503, "{}")
+        h.open()
+        h.advance(200_000)
+        assertEquals("the pauses have grown", 3L, h.installs.last()["attempt"])
+        h.transport.answer(INSTALLS, Fixtures.wire("install-verdict-organic"))
+        h.advance(300_000)
+        assertEquals("tracked", h.savedInstall!!["status"])
+        h.transport.answer(INSTALLS, 503, "{}")
+        h.transport.sent.clear()
+        lose()
+        h.advance(1000)
+        assertEquals(2, h.installs.size)
+        h.advance(30_000)
+        assertEquals(2L, h.installs.last()["attempt"])
+    }
+
+    @Test
     fun `a no stops a recovery, and the next yes goes on with it`() {
         registered()
         val gate = h.transport.holdBeforeSend(INSTALLS)
