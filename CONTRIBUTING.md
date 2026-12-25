@@ -68,9 +68,9 @@ folder, or its path in `FLUTTER_ADTO_REPO`.
   write. `EventSender` sends a batch. A file that cannot be read is left alone, and read again when the app
   comes to the screen.
 - **Customers and events** (`Telemetry`). An event is complete when it is stored, with the customer, the
-  last link and the session of that moment. `identify` stores its event first and then the values that a
-  repeat is compared with, so that a process that ends in between sends it twice and not never. A logout
-  forgets the customer before it sends.
+  last link and the session of that moment. `identify` saves the customer, then its event, then the values
+  that a repeat is compared with. So a process that ends in between names nobody wrongly, and sends the
+  event twice and not never. A logout forgets the customer before it sends.
 - **Slots** (`Slots.kt`) are the parts that `Core` calls without knowing their code. `Wiring` says
   which code fills each one.
 - **Seams** (`Seams.kt` and `Device`) are the way to the network, the clock, the disk and the phone. No
@@ -89,6 +89,8 @@ folder, or its path in `FLUTTER_ADTO_REPO`.
 - **Names on the phone.** The state folder and its files keep their names forever. A changed name
   loses the install state of every app already out there.
 - **Never break the app.** A read that fails answers with nothing, and nothing blocks the main thread.
+  Java can give null where the type says it cannot, and nothing checks it (`-Xno-param-assertions`): a
+  public function that needs the value asks `orNull` first, and `JavaNullTest` calls it with null.
 - **Versions** are in `gradle/libs.versions.toml`, the SDK's own is in `gradle.properties`. Actions are
   pinned by commit.
 - A bug fix starts with a test that fails without it.
