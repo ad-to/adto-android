@@ -217,13 +217,45 @@ class StartTests {
         h.device.onScreen = true
         h.start()
         assertEquals(whole, calls())
-        // The activity from before the start stays unknown until it stops.
         val second = h.starts.activityCreated()
         h.starts.started(second)
         assertEquals("a second screen on top is no return", emptyList<String>(), calls())
+        h.device.onScreen = false
         h.starts.stopped(second)
         h.starts.started(second)
         assertEquals(listOf("install foreground"), calls())
+    }
+
+    @Test
+    fun `an activity that starts right after the SDK is the first screen, not one from before`() {
+        // Android says so already while the application object is made.
+        h.device.onScreen = true
+        // Off, so that nothing waits for the settings.
+        h.start(Harness.config().enabled(false).build())
+        h.starts.started(h.starts.activityCreated(FakeAppStarts.link("https://demo.adto.app/x")))
+        assertEquals("the link comes first", listOf("arrive LAUNCH https://demo.adto.app/x", "links ready"), calls())
+        h.now { Adto.setEnabled(true) }
+        calls()
+        h.starts.comeBack()
+        assertEquals("and no other activity is looked for", listOf("install foreground"), calls())
+    }
+
+    @Test
+    fun `two activities from before a late start make no false return`() {
+        h.device.onScreen = true
+        h.start()
+        calls()
+        // One of the two goes, the other stays on the screen.
+        h.sdk.appStarts!!.onActivityStopped(Robolectric.buildActivity(Activity::class.java).get())
+        val third = h.starts.activityCreated()
+        h.starts.started(third)
+        h.starts.stopped(third)
+        h.starts.started(third)
+        assertEquals(emptyList<String>(), calls())
+        h.device.onScreen = false
+        h.starts.stopped(third)
+        h.starts.started(third)
+        assertEquals("the user left and came back", listOf("install foreground"), calls())
     }
 
     @Test
@@ -232,6 +264,7 @@ class StartTests {
         h.start()
         calls()
         val unknown = Robolectric.buildActivity(Activity::class.java).get()
+        h.device.onScreen = false
         h.sdk.appStarts!!.onActivityStopped(unknown)
         h.starts.started(unknown)
         assertEquals(listOf("install foreground"), calls())

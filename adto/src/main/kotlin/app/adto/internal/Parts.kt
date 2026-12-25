@@ -72,3 +72,12 @@ internal object MainThread : Executor {
         handler.post(task)
     }
 }
+
+/** Runs [task] on the main thread when nothing else waits there. From any thread. */
+internal fun whenMainIsIdle(task: () -> Unit) = MainThread.execute {
+    // Added there: a quiet main thread does not notice what another thread adds.
+    Looper.myQueue().addIdleHandler {
+        task()
+        false
+    }
+}

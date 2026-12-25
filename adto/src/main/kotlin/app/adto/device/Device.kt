@@ -29,8 +29,8 @@ internal interface Device {
     fun isMainProcess(): Boolean
 
     /**
-     * Whether the app has a screen that the user sees now. False when Android
-     * does not say. Also true for a service that an app on the screen uses.
+     * Whether the app has a screen that the user sees now, or is about to. False
+     * when Android does not say, and when only another app uses this one.
      */
     fun isOnScreen(): Boolean
 

@@ -19,6 +19,7 @@ internal class Sdk(
     private val main: Executor = MainThread,
     /** For what is printed before there is a config. */
     private val log: Logger = AndroidLogger(debugLogging = false),
+    private val whenMainIdle: (() -> Unit) -> Unit = ::whenMainIsIdle,
     private val makeParts: (Context, AdtoConfig) -> Parts = ::androidParts,
 ) {
     private class Running(val line: Line, val parts: Parts, val linkEntry: LinkEntrySlot)
@@ -67,7 +68,7 @@ internal class Sdk(
             // Makes the core, which reads the saved choice, unless a call of another thread came first and did.
             val listeners = audience.links.now
             line.post { it.begin(listeners) }
-            watchScreens(context, AppStarts(line, parts.device, linkEntry, parts.log))
+            watchScreens(context, AppStarts(line, parts.device, linkEntry, parts.log, whenMainIdle))
         } catch (e: Throwable) {
             started.set(false)
             startErrors.add("AdTo did not start: $e")

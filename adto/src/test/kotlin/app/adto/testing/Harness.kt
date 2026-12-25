@@ -70,7 +70,7 @@ internal class Harness(var wiring: Wiring = Wiring()) {
     private lateinit var process: Process
 
     /** An SDK that has not started, behind `Adto` from now on. */
-    private fun newSdk() = Sdk(main, log) { _, config ->
+    private fun newSdk() = Sdk(main, log, whenMainIdle = { main.execute(it) }) { _, config ->
         process = Process(StandardTestDispatcher(scheduler, "line"))
         Parts(
             device = device,

@@ -8,19 +8,22 @@ import app.adto.device.Device
 /**
  * Tells the SDK what the app's screens do. An app can run for days without one:
  * a push message or a job starts its process too, and then nobody opened it.
- * Everything here runs on the main thread, in the app's own code, so it throws
- * nothing and only posts.
+ *
+ * [watch] can come from any thread. All the rest runs on the main thread, some
+ * of it in the app's own code, so it throws nothing and only posts.
  */
 internal class AppStarts(
     private val line: Line,
     private val device: Device,
     private val linkEntry: LinkEntrySlot,
     private val log: Logger,
+    /** Runs something on the main thread once that has nothing else to do. */
+    private val whenMainIsIdle: (() -> Unit) -> Unit,
 ) : Application.ActivityLifecycleCallbacks {
     private val started = mutableSetOf<Activity>()
     private var shown = false
 
-    /** The app was on the screen before the SDK started, with activities that nobody told us of. */
+    /** The app was on the screen before the SDK started, with activities that nobody told us of. They may still be there. */
     private var hasUnknown = false
 
     /** The last activity stopped only to be made again, for example after a rotation. */
@@ -28,7 +31,12 @@ internal class AppStarts(
 
     fun watch(app: Application) {
         app.registerActivityLifecycleCallbacks(this)
-        if (!device.isOnScreen()) return
+        // Not now: Android calls a normal start "on the screen" before its first activity, whose turn is next.
+        whenMainIsIdle { guarded(::lookForUnknown) }
+    }
+
+    private fun lookForUnknown() {
+        if (shown || !device.isOnScreen()) return
         hasUnknown = true
         show()
     }
@@ -46,14 +54,14 @@ internal class AppStarts(
         device.activityStarted(activity)
         val isBack = started.isEmpty() && !hasUnknown && !remaking
         started += activity
-        hasUnknown = false
         remaking = false
         if (!shown) show() else if (isBack) line.post { it.onForeground() }
     }
 
     override fun onActivityStopped(activity: Activity) = guarded {
         started -= activity
-        hasUnknown = false
+        // There may be more than one of them.
+        if (hasUnknown) hasUnknown = device.isOnScreen()
         remaking = activity.isChangingConfigurations
     }
 
