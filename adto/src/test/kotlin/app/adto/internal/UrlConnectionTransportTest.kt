@@ -1,17 +1,23 @@
 package app.adto.internal
 
+import android.net.TrafficStats
 import app.adto.testing.FakeTransport.Companion.httpDate
 import app.adto.testing.Harness
 import app.adto.testing.LocalServer
 import app.adto.testing.LocalServer.Companion.answer
 import java.io.ByteArrayOutputStream
+import java.io.IOException
 import java.io.OutputStream
 import java.net.HttpURLConnection
 import java.net.InetAddress
 import java.net.InetSocketAddress
+import java.net.Proxy
+import java.net.ProxySelector
 import java.net.ServerSocket
 import java.net.Socket
+import java.net.SocketAddress
 import java.net.SocketTimeoutException
+import java.net.URI
 import java.net.URL
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
@@ -162,6 +168,27 @@ class UrlConnectionTransportTest {
         }.toByteArray()
         val server = serve { _, out -> out.answer(200, packed, "Content-Encoding: gzip") }
         assertEquals(TransportFailure.CONNECTION, failure(request("${server.url}/")).kind)
+    }
+
+    @Test
+    fun `its sockets carry the SDK's tag, and the thread is given back without it`() {
+        val server = serve { _, out -> out.answer(200) }
+        val tags = CopyOnWriteArrayList<Int>()
+        val own = Executors.newSingleThreadExecutor()
+        val before = ProxySelector.getDefault()
+        // Asked by the client on the thread that then opens the socket.
+        ProxySelector.setDefault(object : ProxySelector() {
+            override fun select(uri: URI): List<Proxy> = listOf(Proxy.NO_PROXY).also { tags += TrafficStats.getThreadStatsTag() }
+            override fun connectFailed(uri: URI, address: SocketAddress, e: IOException) = Unit
+        })
+        try {
+            assertEquals(200, runBlocking { UrlConnectionTransport(own).send(request("${server.url}/"), null) }?.status)
+        } finally {
+            ProxySelector.setDefault(before)
+        }
+        assertEquals(listOf(0x4164546F), tags)
+        assertEquals(-1, own.submit<Int> { TrafficStats.getThreadStatsTag() }.get())
+        own.shutdown()
     }
 
     @Test

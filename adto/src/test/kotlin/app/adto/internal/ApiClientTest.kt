@@ -3,6 +3,7 @@ package app.adto.internal
 import app.adto.Adto
 import app.adto.AdtoConfig
 import app.adto.AdtoError
+import app.adto.testing.FakeClock
 import app.adto.testing.FakeTransport.Answer
 import app.adto.testing.FakeTransport.Hold
 import app.adto.testing.Harness
@@ -93,6 +94,17 @@ class ApiClientTest {
 
         h.transport.answer(post.path, 503, "<html>")
         assertEquals("Failed to create link (HTTP 503)", errorOf { api.ask(post) }.message)
+    }
+
+    @Test
+    fun `the date of a pause counts from the date of the answer it is in`() {
+        fun pause(vararg headers: Pair<String, String>) =
+            apiError(HttpResponse(503, mapOf("retry-after" to "Fri, 25 Dec 2026 11:01:00 GMT", *headers), ByteArray(0)), "Failed", FakeClock.START_MS)
+                .details?.get("retry_after_ms")
+        // From a proxy, whose clock the SDK does not learn from.
+        assertEquals(60_000L, pause("date" to "Fri, 25 Dec 2026 11:00:00 GMT"))
+        assertEquals("without a date, from now", 3_660_000L, pause())
+        assertEquals("nor from one that is none", 3_660_000L, pause("date" to "today"))
     }
 
     @Test

@@ -1,5 +1,6 @@
 package app.adto.internal
 
+import android.net.TrafficStats
 import app.adto.core.AdtoDevice
 import java.io.ByteArrayOutputStream
 import java.io.IOException
@@ -53,9 +54,13 @@ internal class UrlConnectionTransport(
 
         override fun run() = waiting.resume(
             try {
+                // An app that looks for sockets without a name must not find ours.
+                TrafficStats.setThreadStatsTag(TRAFFIC_TAG)
                 Result.success(exchange())
             } catch (e: Throwable) {
                 Result.failure(transportException(e))
+            } finally {
+                TrafficStats.clearThreadStatsTag()
             },
         )
 
@@ -128,6 +133,9 @@ internal class UrlConnectionTransport(
     }
 
     private companion object {
+        /** "AdTo" in ASCII. */
+        const val TRAFFIC_TAG = 0x4164546F
+
         const val MAX_ANSWER = 8 * 1024 * 1024
     }
 }

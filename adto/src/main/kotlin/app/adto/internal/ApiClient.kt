@@ -113,7 +113,9 @@ internal class ApiClient(private val line: Line, private val config: AdtoConfig,
 /** What the server says in an answer with an error. [fallback] is the message when it says nothing. */
 internal fun apiError(answer: HttpResponse, fallback: String, nowMs: Long): AdtoError {
     val error = Json.readObject(answer.text())?.obj("error").orEmpty()
-    val retryAfter = retryAfterMs(answer.headers["retry-after"], nowMs)
+    // The answer's own clock wrote the date in it.
+    val writtenAt = answer.headers["date"]?.let { HttpDate.read(it) } ?: nowMs
+    val retryAfter = retryAfterMs(answer.headers["retry-after"], writtenAt)
     return AdtoError(
         AdtoError.Type.API,
         error.string("message") ?: fallback,
