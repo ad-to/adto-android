@@ -13,8 +13,8 @@ internal interface LinkReports {
      * so it only starts what it sends, for work of [generation]. [link] has its
      * [name][ArrivedLink.name], with an empty account when nobody knows it.
      *
-     * Links whose account had to be looked up come later than newer ones:
-     * [ArrivedLink.number] says which is the newest.
+     * They come in the order the links arrived. While the account of one is
+     * looked up, for 1.5 seconds at most, the newer ones wait for it.
      */
     fun report(link: ArrivedLink, generation: Int)
 
@@ -47,6 +47,9 @@ internal class ArrivedLink(
 ) {
     /** Null until it was read, and when it is no AdTo link. */
     var name: LinkName? = null
+
+    /** Its account is known, or was looked for in vain. */
+    var isNamed = false
 
     /** What the app gets, once the link [isDone]. Null when it is no AdTo link. */
     var click: AdtoLinkClick? = null
@@ -94,6 +97,9 @@ internal class LinkPipeline(
 
     /** The app has them. Their reports wait for its first yes. */
     private val parked = ArrayDeque<ArrivedLink>()
+
+    /** Links on their way to [reports], in the order they came. The first one that is not named holds the others back. */
+    private val unreported = ArrayDeque<ArrivedLink>()
 
     /** Every link the listeners have not had, in the order they came. The first one that is not done holds the others back. */
     private val delivery = ArrayDeque<ArrivedLink>()
@@ -218,22 +224,37 @@ internal class LinkPipeline(
     }
 
     /**
-     * In this step, except for a link on the account's own domain while nobody
-     * knows the account: then the job it gives looks for it first. The server
-     * takes the report without it too.
+     * In this step, unless a link's account has to be looked up first: that of
+     * this one, by the job it gives, or of an older one. The server takes the
+     * report without the account too.
      */
     private fun report(link: ArrivedLink, generation: Int): Job? {
         nameAccount(link, core.settings.current?.username)
+        unreported += link
         if (!link.name?.username.isNullOrEmpty()) {
-            reports.report(link, generation)
+            named(link)
             return null
         }
         return core.jobs.launch {
-            val username = core.untilOptOut(generation) { core.settings.accountName(generation) }
+            val username = try {
+                core.untilOptOut(generation) { core.settings.accountName(generation) }
+            } catch (e: Throwable) {
+                log.debug { "The account of a link was not found: ${e.javaClass.simpleName}" }
+                null // The links behind this one must not wait for good.
+            }
             core.line.run {
                 nameAccount(link, username)
-                if (it.canSend(generation)) guarded(link) { reports.report(link, generation) }
+                named(link)
             }
+        }
+    }
+
+    /** An opt-out has emptied the list, so what is in it may be reported. */
+    private fun named(link: ArrivedLink) {
+        link.isNamed = true
+        while (unreported.firstOrNull()?.isNamed == true) {
+            val next = unreported.removeFirst()
+            guarded(next) { reports.report(next, core.generation) }
         }
     }
 
@@ -249,13 +270,14 @@ internal class LinkPipeline(
         val generation = core.generation
         while (true) {
             val link = parked.removeFirstOrNull() ?: break
-            guarded(link) { report(link, generation) }
+            report(link, generation)
         }
         handleWaiting()
     }
 
     override fun collectionOff() {
         parked.clear()
+        unreported.clear()
         // Those that waited for the settings go to the app without them.
         handleWaiting()
     }

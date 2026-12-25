@@ -444,6 +444,70 @@ class LinkTests {
     }
 
     @Test
+    fun `one look for an account lets no later link overtake, neither one from before the yes nor a new one`() {
+        h.transport.answer(settingsPath, 503, "{}")
+        start(own.enabled(false).build())
+        h.tap("https://go.acme.app/spring")
+        h.tap(summer)
+        h.settle()
+        val settings = h.transport.hold(settingsPath)
+        h.setEnabled(true)
+        h.settle()
+        h.advance(2500)
+        h.tap("https://demo.adto.app/autumn")
+        h.settle()
+        assertEquals("the app does not wait for reports", listOf("spring", "summer", "autumn"), heard())
+        assertEquals(emptyList<String>(), h.reported)
+        settings.release()
+        h.advance(1500)
+        assertEquals(listOf("spring", "summer", "autumn"), h.reported.filter { "clicks" in it }.map { it.substringAfter(' ') })
+        assertEquals("autumn", h.onLine { it.state.lastOpen }?.slug)
+    }
+
+    @Test
+    fun `a look for an account that takes too long holds the other reports for a second and a half`() {
+        h.transport.answer(settingsPath, 503, "{}")
+        start(own.build())
+        h.transport.hold(settingsPath)
+        h.tap("https://go.acme.app/spring")
+        h.tap(summer)
+        h.advance(1499)
+        assertEquals(emptyList<String>(), h.reported)
+        h.advance(1)
+        assertEquals(both + listOf("clicks summer", "app-opens summer"), h.reported)
+    }
+
+    @Test
+    fun `a look for an account that breaks holds no report back`() {
+        h.device.failures["appInfo"] = StackOverflowError("spring")
+        start(own.build())
+        h.tap("https://go.acme.app/spring")
+        h.tap(summer)
+        h.advance(2500)
+        assertEquals(both + listOf("clicks summer", "app-opens summer"), h.reported)
+        assertEquals(listOf("spring", "summer"), heard())
+    }
+
+    @Test
+    fun `a no during a look for an account drops the reports that wait behind it too`() {
+        h.transport.answer(settingsPath, 503, "{}")
+        start(own.build())
+        val settings = h.transport.hold(settingsPath)
+        h.tap("https://go.acme.app/spring")
+        h.tap(summer)
+        h.settle()
+        h.setEnabled(false)
+        h.setEnabled(true)
+        settings.release()
+        h.advance(10_000)
+        assertEquals(emptyList<String>(), h.reported)
+        assertNull(h.onLine { it.state.lastOpen })
+        h.tap("https://demo.adto.app/autumn")
+        h.settle()
+        assertEquals("and the next one is reported", listOf("clicks autumn", "app-opens autumn"), h.reported)
+    }
+
+    @Test
     fun `a parked link takes the account from the settings of the yes, and stays older than the next link`() {
         h.transport.answer(settingsPath, Fixtures.wire("sdk-config"))
         val settings = h.transport.hold(settingsPath)
