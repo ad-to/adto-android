@@ -71,7 +71,8 @@ internal class Diagnostics(private val core: Core) {
         "verified" -> null
         null -> "Android App Links: $domain is not declared in the manifest intent filter."
         "selected" -> "Android App Links: $domain is not verified. Its links open this app only because the user chose that in the phone's settings."
-        else -> "Android App Links: $domain is not verified, so its links open the browser. Android checks it again shortly after each install."
+        else -> "Android App Links: $domain is not verified, so its links open the browser. Android checks it shortly after each " +
+            "install, but only if the intent filter in the manifest has android:autoVerify=\"true\"."
     }
 
     private val AdtoEnvironment.word get() = if (this == AdtoEnvironment.TEST) "test" else "live"

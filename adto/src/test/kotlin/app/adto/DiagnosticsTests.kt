@@ -89,10 +89,12 @@ class DiagnosticsTests {
     @Test
     fun `a link domain that Android does not open in the app`() {
         val h = opened()
+        val notVerified = "is not verified, so its links open the browser. Android checks it shortly after each install, " +
+            "but only if the intent filter in the manifest has android:autoVerify=\"true\"."
         val texts = mapOf(
             null to "is not declared in the manifest intent filter.",
-            "none" to "is not verified, so its links open the browser. Android checks it again shortly after each install.",
-            "1024" to "is not verified, so its links open the browser. Android checks it again shortly after each install.",
+            "none" to notVerified,
+            "1024" to notVerified,
             "selected" to "is not verified. Its links open this app only because the user chose that in the phone's settings.",
         )
         for ((state, text) in texts) {
@@ -236,13 +238,18 @@ class DiagnosticsTests {
     }
 
     @Test
-    fun `a read that breaks does not reach the app`() {
+    fun `a read that breaks is said, and does not reach the app`() {
         for (read in listOf("appInfo", "domainVerification")) {
             val h = opened()
-            h.device.failures[read] = IllegalStateException("broken")
+            h.device.failures[read] = IllegalStateException("about com.example.testapp")
             h.relaunch()
             h.start()
-            assertEquals("the start errors stay", listOf("Adto.initialize was called again. Only the first call counts."), ask(h).startErrors)
+            val found = ask(h)
+            assertFalse(read, found.isOk)
+            assertEquals("the start errors stay", listOf("Adto.initialize was called again. Only the first call counts."), found.startErrors)
+            val warning = "The check could not be finished: something went wrong inside the SDK (IllegalStateException)."
+            assertEquals(read, listOf(warning), found.warnings)
+            assertTrue("The check of diagnostics() failed: IllegalStateException" in h.log.debugged)
         }
     }
 
