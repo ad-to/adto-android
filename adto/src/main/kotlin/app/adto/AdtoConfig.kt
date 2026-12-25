@@ -66,9 +66,10 @@ public class AdtoConfig private constructor(builder: Builder) {
         public fun linkRootDomain(value: String?): Builder = apply { linkRootDomain = value }
 
         /**
-         * Your own link domains, such as `go.example.com`. The SDK also learns
-         * the active one from the server; named here, a link works before the
-         * first answer.
+         * Your own link domains, such as `go.example.com`. List them if you have
+         * any: the SDK also learns the active one from the server, but until it
+         * knows your account's settings, links on a domain that is not listed
+         * can be dropped.
          */
         public fun linkDomains(value: List<String>): Builder = apply {
             val given: List<String?>? = orNull(value)

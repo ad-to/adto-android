@@ -5,8 +5,10 @@ import app.adto.AdtoError
 import java.util.concurrent.Executor
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.coroutines.EmptyCoroutineContext
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 
 /**
  * Where the answer to one of the app's calls goes, from the line or from a job.
@@ -15,22 +17,23 @@ import kotlinx.coroutines.CoroutineDispatcher
 internal abstract class Reply<T> {
     private val answered = AtomicBoolean()
 
-    fun success(value: T) {
-        if (answered.compareAndSet(false, true)) deliver(value, null)
+    /** [lost] is called, on any thread, when nobody gets [value]: the caller was cancelled, or gave no callback. */
+    fun success(value: T, lost: () -> Unit = {}) {
+        if (answered.compareAndSet(false, true)) deliver(value, null, lost)
     }
 
     fun failure(error: AdtoError) {
-        if (answered.compareAndSet(false, true)) deliver(null, error)
+        if (answered.compareAndSet(false, true)) deliver(null, error) { }
     }
 
     /** [value] counts when [error] is null. */
-    protected abstract fun deliver(value: T?, error: AdtoError?)
+    protected abstract fun deliver(value: T?, error: AdtoError?, lost: () -> Unit)
 }
 
 /** Tells a callback, on the app's main thread. */
 internal class CallbackReply<T>(private val main: Executor, private val callback: AdtoCallback<T>?) : Reply<T>() {
-    override fun deliver(value: T?, error: AdtoError?) {
-        if (callback == null) return
+    override fun deliver(value: T?, error: AdtoError?, lost: () -> Unit) {
+        if (callback == null) return lost()
         main.execute {
             @Suppress("UNCHECKED_CAST")
             if (error == null) callback.onSuccess(value as T) else callback.onError(error)
@@ -44,14 +47,25 @@ internal class CallbackReply<T>(private val main: Executor, private val callback
  * the line.
  */
 internal class WaitingReply<T>(private val dispatcher: CoroutineDispatcher) : Reply<T>() {
-    private val answer = CompletableDeferred<T>()
+    private class Given<T>(val value: T, val lost: () -> Unit)
 
-    suspend fun await(): T = answer.await()
+    private val answer = CompletableDeferred<Given<T>>()
 
-    override fun deliver(value: T?, error: AdtoError?) {
+    @OptIn(ExperimentalCoroutinesApi::class) // `getCompleted`, of an answer that is complete.
+    suspend fun await(): T {
+        try {
+            return answer.await().value
+        } catch (cancelled: CancellationException) {
+            // The answer may be here already, or still come.
+            answer.invokeOnCompletion { broken -> if (broken == null) answer.getCompleted().lost() }
+            throw cancelled
+        }
+    }
+
+    override fun deliver(value: T?, error: AdtoError?, lost: () -> Unit) {
         dispatcher.dispatch(EmptyCoroutineContext) {
             @Suppress("UNCHECKED_CAST")
-            if (error == null) answer.complete(value as T) else answer.completeExceptionally(error)
+            if (error == null) answer.complete(Given(value as T, lost)) else answer.completeExceptionally(error)
         }
     }
 }

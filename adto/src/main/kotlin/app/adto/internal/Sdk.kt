@@ -148,13 +148,11 @@ internal class Sdk(
     }
 
     fun <T> askOr(otherwise: T, callback: AdtoCallback<T>?, command: (Core, Reply<T>) -> Unit) {
-        val forgiving = object : AdtoCallback<T> {
-            override fun onSuccess(value: T) {
-                callback?.onSuccess(value)
-            }
+        val forgiving = callback?.let {
+            object : AdtoCallback<T> {
+                override fun onSuccess(value: T) = it.onSuccess(value)
 
-            override fun onError(error: AdtoError) {
-                callback?.onSuccess(otherwise)
+                override fun onError(error: AdtoError) = it.onSuccess(otherwise)
             }
         }
         ask(forgiving, command)

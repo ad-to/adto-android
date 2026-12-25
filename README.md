@@ -15,8 +15,18 @@ Native, use [flutter_adto](https://github.com/ad-to/flutter_adto) or
 
 - The public API, `app.adto.Adto`, from Kotlin and from Java: every call can be made from any thread
   and is handled in order. In Java, a call that gives nothing back takes an `AdtoCompletion`, and the
-  others take an `AdtoCallback`. `Adto.diagnostics()` says why the SDK did not start. Links and installs
-  do nothing yet: the calls answer with nothing, or fail with "This version cannot do that yet".
+  others take an `AdtoCallback`. `Adto.diagnostics()` says why the SDK did not start. Installs
+  and calls that ask the server about a link do nothing yet: they answer with nothing, or fail with
+  "This version cannot do that yet".
+- The links that open the app reach it, in the order they came: through `linkClicks`,
+  `addLinkClickListener` and `getInitialLink`, and `handleUrl` for a link inside the app. A link that
+  comes before the first listener waits for it for 60 seconds. They are not reported to AdTo yet, and
+  `linkResolution` is always null. Call `Adto.initialize` in `Application.onCreate`: a later start does
+  not see the link that opened the app.
+  - An account with its own link domain lists it in `linkDomains`. Otherwise its links can be dropped
+    until the SDK knows the account's settings.
+  - `getInitialLink` and `handleUrl` answer once the app has shown its first screen. Do not wait for
+    them before you show one.
 - Customers and events: `identify`, `logout`, `trackEvent`, `trackConversion`, `trackScreenView` and
   `flush`. Events are stored on the phone and sent in batches, without an install id for now.
 - The choice about collection. `setEnabled` saves it, in the same file as the Flutter SDK, and it holds

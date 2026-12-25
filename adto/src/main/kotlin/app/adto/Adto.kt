@@ -146,12 +146,18 @@ public object Adto {
         sdk.linkEntry?.newIntent(intent ?: return)
     }
 
-    /** The link that started the app, or null. */
+    /**
+     * The link that started the app, or null. The answer can take until the app
+     * has shown its first screen, so do not wait for it before you show one.
+     */
     @JvmStatic
     @JvmSynthetic
     public suspend fun getInitialLink(): AdtoLinkClick? = sdk.askOr(null) { core, reply -> core.links.initialLink(reply) }
 
-    /** The link that started the app, or null. */
+    /**
+     * The link that started the app, or null. The answer can take until the app
+     * has shown its first screen, so do not wait for it before you show one.
+     */
     @JvmStatic
     public fun getInitialLink(callback: AdtoCallback<AdtoLinkClick?>) {
         sdk.askOr(null, callback) { core, reply -> core.links.initialLink(reply) }
@@ -159,7 +165,8 @@ public object Adto {
 
     /**
      * A link the user tapped inside the app: counted as an open, not as a
-     * click. Null if it is not an AdTo link.
+     * click. Null if it is not an AdTo link. The answer can take until the app
+     * has shown its first screen, so do not wait for it before you show one.
      */
     @JvmStatic
     @JvmSynthetic
@@ -168,7 +175,8 @@ public object Adto {
 
     /**
      * A link the user tapped inside the app: counted as an open, not as a
-     * click. Null if it is not an AdTo link.
+     * click. Null if it is not an AdTo link. The answer can take until the app
+     * has shown its first screen, so do not wait for it before you show one.
      */
     @JvmStatic
     public fun handleUrl(url: String, callback: AdtoCallback<AdtoLinkClick?>) {
