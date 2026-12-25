@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import app.adto.internal.Sdk
 import app.adto.internal.jsonSafeMetadata
+import app.adto.internal.screenParams
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
@@ -92,7 +93,7 @@ public object Adto {
     @JvmStatic
     @JvmOverloads
     public fun trackScreenView(name: String, params: Map<String, Any?>? = null) {
-        val copy = params?.toMap()
+        val copy = screenParams(params)
         sdk.post { it.telemetry.trackScreenView(name, copy) }
     }
 

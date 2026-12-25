@@ -213,6 +213,20 @@ class AdtoTest {
         assertEquals(listOf("event x {list=[1]}", "screen home {id=1}"), slots.calls)
     }
 
+    @Test
+    fun `a map that fails while it is read does not reach the app`() {
+        h.start()
+        val failing = object : AbstractMap<String, Any?>() {
+            override val entries: Set<Map.Entry<String, Any?>>
+                get() = throw ConcurrentModificationException()
+        }
+        Adto.trackEvent("x", failing)
+        Adto.trackScreenView("home", failing)
+        Adto.trackConversion(AdtoConversion.Builder(1.0).metadata(failing).build())
+        h.settle()
+        assertEquals(listOf("event x {}", "screen home null", "conversion 1.0"), slots.calls)
+    }
+
     // --- listeners ---
 
     private val organic = AdtoInstall(matched = false, type = "organic")
