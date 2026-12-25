@@ -213,7 +213,7 @@ internal class LinkPipeline(
                 naming?.join()
                 val name = core.line.run { link.name }
                 if (!name?.username.isNullOrEmpty()) resolution = reports.resolve(name, endsAt - clock.monoMs(), generation)
-            } catch (e: Exception) {
+            } catch (e: Throwable) {
                 log.debug { "A link was not looked up: ${e.asAdtoError().forLog}" }
             }
             core.line.post {

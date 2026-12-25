@@ -578,6 +578,23 @@ class LinkTests {
         assertEquals(listOf("android-app://com.example", "https://example.org/page", null), referrers)
     }
 
+    @Test
+    fun `a look at a link that breaks lets the link go at once`() {
+        for (failure in listOf(IllegalStateException(spring), StackOverflowError(spring))) {
+            val broken = object : LinkReports {
+                override fun report(link: ArrivedLink, generation: Int) = Unit
+                override suspend fun resolve(name: LinkName, timeoutMs: Long, generation: Int) = throw failure
+            }
+            val h = Harness(Wiring(links = { LinkPipeline(it, broken) }))
+            val clicks = h.listen()
+            h.start()
+            h.openWith(spring)
+            h.settle()
+            assertEquals("$failure", listOf("spring"), clicks.slugs)
+            assertEquals(emptyList<String>(), (h.log.debugged + h.log.warnings).filter { "spring" in it })
+        }
+    }
+
     /** Reports that go wrong in every way they can. */
     private class BadReports(private val hangs: Boolean) : LinkReports {
         override fun report(link: ArrivedLink, generation: Int) {
