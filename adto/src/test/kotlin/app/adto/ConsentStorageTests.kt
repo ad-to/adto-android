@@ -656,6 +656,57 @@ class ConsentStorageTests {
     }
 
     @Test
+    fun `a yes whose clearing failed counts at the return that can clear`() {
+        for (choice in listOf(savedCustomer, savedNo)) {
+            lockedStart(choice)
+            h.storage.failDeletes += StateFile.EVENT_QUEUE
+            assertEquals("Could not clear queued events", answer(true))
+            comeBack()
+            assertFalse(enabled())
+
+            unlock()
+            h.storage.failDeletes.clear()
+            comeBack()
+            assertTrue(enabled())
+            assertEquals(true, saved["enabled"])
+            send("new_event")
+            assertTrue("new_event" in sentEvents)
+            assertFalse("old_event" in sentEvents)
+        }
+    }
+
+    @Test
+    fun `a yes that failed before the first screen counts there`() {
+        leave(savedNo)
+        lock()
+        h.relaunch(config)
+        h.storage.failDeletes += StateFile.EVENT_QUEUE
+        assertEquals("Could not clear queued events", answer(true))
+        unlock()
+        h.storage.failDeletes.clear()
+        h.starts.open()
+        h.settle()
+        assertTrue(enabled())
+        assertEquals("one start of the work", 1, h.transport.sentTo("/api/v1/app-installs").size)
+        send("new_event")
+        assertFalse("old_event" in sentEvents)
+    }
+
+    @Test
+    fun `a no after a yes that failed is not undone by a return`() {
+        lockedStart(savedCustomer)
+        h.storage.failDeletes += StateFile.EVENT_QUEUE
+        assertEquals("Could not clear queued events", answer(true))
+        unlock()
+        h.storage.failDeletes.clear()
+        assertNull(answer(false))
+        comeBack()
+        assertFalse(enabled())
+        assertEquals(false, saved["enabled"])
+        assertSilent()
+    }
+
+    @Test
     fun `a yes deletes what was stored, unless a return found a yes first`() {
         for (returnFirst in listOf(true, false)) {
             lockedStart(savedCustomer)
@@ -864,16 +915,17 @@ class ConsentStorageTests {
     }
 
     @Test
-    fun `without a folder a yes is refused, and no later read stands in for it`() {
+    fun `without a folder a yes is refused, and counts once the folder is known`() {
         realFolder("""{"enabled":true,"customer_id":"old"}""")
         launch()
         assertEquals("Could not clear queued events", answer(true))
-        folder = temporary.root
         comeBack()
         assertFalse(enabled())
         assertEquals(emptyList<String>(), h.transport.paths)
-        assertNull(answer(true))
+        folder = temporary.root
+        comeBack()
         assertTrue(enabled())
+        assertNull("the yes counts, not what was saved before it", customerId)
     }
 
     @Test

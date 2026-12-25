@@ -36,7 +36,11 @@ internal class Consent(private val core: Core) {
      */
     private var unfinished: String? = null
 
-    /** The app said yes while the saved choice was unknown. What is read after that counts no more. */
+    /**
+     * The app said yes while the saved choice was unknown. What is read after
+     * that counts no more. The choice stays unknown when the events from before
+     * could not be deleted; then the next return does this yes again.
+     */
     private var answered = false
 
     // --- sending ---
@@ -109,32 +113,41 @@ internal class Consent(private val core: Core) {
 
     fun allow(reply: Reply<Unit>) {
         unfinished?.let { return reply.end(it) }
-        if (state.unreadable) {
-            // It may have been a no, so nothing from before this answer is sent. Deleted first: a process
-            // that ends in between must not find a yes and the old events.
-            answered = true
-            if (!attempt { core.events.clear() }) return reply.end("Could not clear queued events")
-        }
-        if (state.denied) core.reportNoLinkUntilNow()
         val wasOn = state.enabled
-        state.allow()
+        if (!optIn()) return reply.end("Could not clear queued events")
         if (!wasOn) core.onYes()
         reply.end(null)
     }
 
+    /** False, with nothing changed, when events from before are still on the disk. */
+    private fun optIn(): Boolean {
+        if (state.unreadable) {
+            // It may have been a no, so nothing from before this answer is sent. Deleted first: a process
+            // that ends in between must not find a yes and the old events.
+            answered = true
+            if (!attempt { core.events.clear() }) return false
+        }
+        if (state.denied) core.reportNoLinkUntilNow()
+        state.allow()
+        return true
+    }
+
     /**
      * The app is on the screen. A choice that could not be read may be readable
-     * now: true when it is. It starts nothing. An opt-out that is [unfinished]
-     * is done again, all of it: the next process may not know of it, or events
-     * from before it are still on the disk.
+     * now, or a yes that failed may go through: why collection may start then,
+     * or null. It starts nothing. An opt-out that is [unfinished] is done again,
+     * all of it: the next process may not know of it, or events from before it
+     * are still on the disk.
      */
-    fun readAgain(): Boolean {
+    fun readAgain(): Cause? {
         if (unfinished != null) optOut()
-        if (!state.unreadable || answered || !state.read()) return false
+        if (!state.unreadable) return null
+        if (answered) return if (optIn()) Cause.YES else null
+        if (!state.read()) return null
         // It may have been a no while they came.
         core.reportNoLinkUntilNow()
         if (state.denied) discardLeftovers()
-        return true
+        return if (state.enabled) Cause.REREAD else null
     }
 
     private fun Reply<Unit>.end(failure: String?) =

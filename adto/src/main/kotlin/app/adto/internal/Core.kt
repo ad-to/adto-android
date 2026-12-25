@@ -147,7 +147,7 @@ internal class Core(
     fun onForeground() {
         if (!screenShown) return
         if (collecting) install.foreground()
-        if (consent.readAgain() && enabled) collectWithSettings(Cause.REREAD)
+        consent.readAgain()?.let(::collectWithSettings)
         events.readAgain()
     }
 
