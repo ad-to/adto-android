@@ -267,6 +267,20 @@ class HeldLinkTests {
     }
 
     @Test
+    fun `a launch link whose reader is cancelled while an older link holds it back stays for a listener`() {
+        val resolve = h.transport.hold("/api/v1/resolve/demo/winter")
+        h.start()
+        h.tap("https://demo.adto.app/winter")
+        h.openWith(launch)
+        h.settle()
+        readThenLose()()
+        h.settle()
+        resolve.release()
+        h.settle()
+        assertEquals(listOf("spring"), heard().slugs)
+    }
+
+    @Test
     fun `replaying a parked report does not route its link again`() {
         h.start(Harness.config().enabled(false).build())
         h.openWith(launch)
@@ -408,7 +422,17 @@ class HeldLinkTests {
     @Test
     fun `a cancelled getInitialLink does not bring back a link after a newer one`() {
         open()
-        var giveBack = {}
+        val giveBack = readThenLose()
+        h.tap(later)
+        h.settle()
+        giveBack()
+        h.settle()
+        assertEquals(listOf("summer"), heard().slugs)
+    }
+
+    /** Reads the launch link. The caller turns out to be cancelled when the result is called. */
+    private fun readThenLose(): () -> Unit {
+        var giveBack: (() -> Unit)? = null
         val caller = object : Reply<AdtoLinkClick?>() {
             override fun deliver(value: AdtoLinkClick?, error: AdtoError?, lost: () -> Unit) {
                 giveBack = lost
@@ -416,11 +440,30 @@ class HeldLinkTests {
         }
         h.sdk.post { it.links.initialLink(caller) }
         h.settle()
-        h.tap(later)
-        h.settle()
+        return giveBack!!
+    }
+
+    @Test
+    fun `a link that was read and given back is not held longer for it`() {
+        open()
+        h.advance(30_000)
+        val giveBack = readThenLose()
+        h.advance(30_000)
         giveBack()
         h.settle()
-        assertEquals(listOf("summer"), heard().slugs)
+        assertEquals(emptyList<String>(), heard().slugs)
+    }
+
+    @Test
+    fun `a launch link that repeats a held one stays when its reader is cancelled`() {
+        h.start()
+        h.tap(launch)
+        h.settle()
+        h.openWith(launch)
+        h.settle()
+        readThenLose()()
+        h.settle()
+        assertEquals(listOf("spring"), heard().slugs)
     }
 
     @Test
