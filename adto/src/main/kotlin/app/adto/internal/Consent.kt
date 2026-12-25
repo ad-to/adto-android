@@ -119,7 +119,7 @@ internal class Consent(private val core: Core) {
         reply.end(null)
     }
 
-    /** False, with nothing changed, when events from before are still on the disk. */
+    /** False when events from before are still on the disk. Then the choice stays unknown, and none of them is sent. */
     private fun optIn(): Boolean {
         if (state.unreadable) {
             // It may have been a no, so nothing from before this answer is sent. Deleted first: a process
