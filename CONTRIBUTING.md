@@ -67,6 +67,10 @@ folder, or its path in `FLUTTER_ADTO_REPO`.
 - **The event queue** (`EventQueue`) keeps each event as one line of text and changes no line it did not
   write. `EventSender` sends a batch. A file that cannot be read is left alone, and read again when the app
   comes to the screen.
+- **Customers and events** (`Telemetry`). An event is complete when it is stored, with the customer, the
+  last link and the session of that moment. `identify` stores its event first and then the values that a
+  repeat is compared with, so that a process that ends in between sends it twice and not never. A logout
+  forgets the customer before it sends.
 - **Slots** (`Slots.kt`) are the parts that `Core` calls without knowing their code. `Wiring` says
   which code fills each one.
 - **Seams** (`Seams.kt` and `Device`) are the way to the network, the clock, the disk and the phone. No
