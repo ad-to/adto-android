@@ -213,6 +213,9 @@ public object Adto {
      * The install's attribution, from memory or the server. Null if the server
      * knows no install. While collection is off the server is not asked, so it is
      * null unless this process has the answer already. Needs no screen.
+     *
+     * Fails with an [AdtoError] when the server cannot be reached, refuses, or gives
+     * an answer that cannot be read, and when the SDK has not started.
      */
     @JvmStatic
     @JvmSynthetic
@@ -222,6 +225,9 @@ public object Adto {
      * The install's attribution, from memory or the server. Null if the server
      * knows no install. While collection is off the server is not asked, so it is
      * null unless this process has the answer already. Needs no screen.
+     *
+     * Fails with an [AdtoError] when the server cannot be reached, refuses, or gives
+     * an answer that cannot be read, and when the SDK has not started.
      */
     @JvmStatic
     public fun getAttributionData(callback: AdtoCallback<AdtoInstall?>) {
