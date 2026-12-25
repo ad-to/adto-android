@@ -23,6 +23,8 @@ tool/check_package.sh                                 # what an app gets: depend
 ./gradlew :r8-check:assembleRelease
 tool/check_r8.sh                                      # a release build keeps the store referrer classes
 
+./gradlew :example:assembleRelease                    # the sample app builds
+
 tool/sync_shared.sh --check                           # the shared files are the originals
 ```
 
@@ -42,6 +44,7 @@ folder, or its path in `FLUTTER_ADTO_REPO`.
 | `adto/src/test/resources/fixtures` | Server answers and link cases, the same in every AdTo SDK. Copies too |
 | `adto/src/test/resources/fixtures/behaviour` | What every AdTo SDK must do, as cases. A copy; its README says of what. `BehaviourCasesTest` runs every case for Android |
 | `adto/src/test/resources/fixtures/flutter-state` | State folders written by the Flutter SDK's own code, which this SDK has to read. Its README says how they were made |
+| `Example` | The sample app, to try the SDK on a phone against the live server. [Its README](Example/README.md) says how |
 | `r8-check` | The smallest app with R8 on, for the check above. Not a sample |
 
 ## How the SDK works inside
