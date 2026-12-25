@@ -4,7 +4,7 @@ import app.adto.device.StateFile
 import app.adto.internal.Json
 import app.adto.internal.asObject
 import app.adto.testing.Harness
-import app.adto.testing.SmallLinkReports
+import app.adto.testing.linkHarness
 import app.adto.testing.listen
 import app.adto.testing.openWith
 import app.adto.testing.reported
@@ -20,7 +20,7 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class OrderTests {
-    private val h = SmallLinkReports.harness()
+    private val h = linkHarness()
 
     private fun open() {
         h.start()

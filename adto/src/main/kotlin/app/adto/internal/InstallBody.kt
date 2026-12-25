@@ -20,7 +20,8 @@ import kotlinx.coroutines.withTimeoutOrNull
 /** How long the SDK waits for what Android knows about the app. */
 internal const val APP_INFO_WAIT_MS = 3000L
 
-private const val READ_WAIT_MS = 1500L
+/** How long a report waits for one value of the phone, and then goes without. */
+internal const val READ_WAIT_MS = 1500L
 
 internal val ReferrerAnswer.hasReferrer: Boolean get() = !answer?.referrer.isNullOrEmpty()
 
@@ -96,7 +97,8 @@ private suspend fun readTier(core: Core, generation: Int): DeviceTier = coroutin
     )
 }
 
-private suspend fun <T> read(waitMs: Long, block: suspend () -> T?): T? = orNull { withTimeoutOrNull(waitMs) { block() } }
+/** For jobs: what [block] reads from the phone. Null when that fails or takes longer. */
+internal suspend fun <T> read(waitMs: Long, block: suspend () -> T?): T? = orNull { withTimeoutOrNull(waitMs) { block() } }
 
 private suspend fun <T> orNull(block: suspend () -> T?): T? = try {
     block()

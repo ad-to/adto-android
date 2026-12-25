@@ -80,11 +80,23 @@ folder, or its path in `FLUTTER_ADTO_REPO`.
   of this one: a final one is claimed at once, and stays open until the server has answered that.
 - **Links.** `LinkEntry` reads the intents, on the main thread and in place, and posts what it found.
   `LinkPipeline` numbers each link as it arrives, before anything waits, and gives the links to the
-  listeners in that order. What it sends goes through `LinkReports`, which sends nothing yet; the tests
-  use `SmallLinkReports`. No report can keep a link from the app: they are not waited for, and the
+  listeners in that order. At most 50 links wait for the first screen or the settings: then the oldest
+  one is dropped, and `handleUrl` answers null for it although it is an AdTo link. What it sends goes
+  through `LinkReports`. No report can keep a link from the app: they are not waited for, and the
   look at what a link is ends after 4 seconds. Links are reported in the order they came: one whose
   account has to be looked up holds the later reports back, for 1.5 seconds at most. A link counts as
   read by `getInitialLink` unless its caller turns out to be cancelled (`lost` in `Reply`).
+- **Reports of links** (`ServerLinkReports`). A link that opened the app is a click and an open, one that was
+  tapped inside the app only an open. The open is saved before it is sent, so an event right after the link
+  names it. When the server says that the link is not live (404 or 410), events name the newest open before
+  it that was not refused. An answer without `x-request-id` is not from AdTo and says nothing about a link.
+- **No report names the install of another phone.** A backup brings the SDK's files along. So
+  `InstallSlot.installId` is null until the file of the install was compared with this phone.
+- **The app's calls about links** (`LinkApi`) are not reports: they need no screen and no consent, and a no
+  does not stop them. The data of a link is never cut. `createLink` fails when the request is over 1 MB, when more
+  than 32 maps and lists are inside each other, or when one of them throws while it is read. Only a value that
+  JSON does not have, and one whose key is not text, a number or a boolean, is left out. A new link names
+  this app (`package_name` and `platform`), because an account can have several.
 - **Customers and events** (`Telemetry`). An event is complete when it is stored, with the customer, the
   last link and the session of that moment. `identify` saves the customer, then its event, then the values
   that a repeat is compared with. So a process that ends in between names nobody wrongly, and sends the
@@ -94,7 +106,8 @@ folder, or its path in `FLUTTER_ADTO_REPO`.
 - **Seams** (`Seams.kt` and `Device`) are the way to the network, the clock, the disk and the phone. No
   test uses the real ones, except the tests of those.
 - **Tests** run the whole SDK through `Harness`. `WorkingSlots` stands in for an install and links
-  that a test is not about. `installHarness()` has the real parts, and a server that takes every install.
+  that a test is not about. `installHarness()` and `linkHarness()` have the real parts, and a server that takes
+  every install or knows every link.
 
 ## Rules
 
