@@ -32,8 +32,8 @@ internal class InstallRegistrar(private val core: Core) : InstallSlot {
     private var retryTimer: Cancellable? = null
     private var retries = 0
 
-    /** How the last try failed, and when. */
-    private var lastFailure: String? = null
+    /** The last try had no connection, so one that works again can start the next. */
+    private var hadNoConnection = false
     private var endedAtMs = 0L
 
     override var registeredThisProcess = false
@@ -56,7 +56,7 @@ internal class InstallRegistrar(private val core: Core) : InstallSlot {
         val at = retryAtMs ?: return
         val now = clock.monoMs()
         // A connection that is back says nothing about a server that refused.
-        val mayBeBack = force && lastFailure?.let(::isConnectionFailure) == true && now - endedAtMs >= RETRY_SPACING_MS
+        val mayBeBack = force && hadNoConnection && now - endedAtMs >= RETRY_SPACING_MS
         if (now >= at || mayBeBack) startTry()
     }
 
@@ -84,7 +84,11 @@ internal class InstallRegistrar(private val core: Core) : InstallSlot {
 
         class Registered(val install: AdtoInstall, val installId: String, val referrer: ReferrerAnswer) : End
 
-        class Failed(val failure: String, val retryAfterMs: Long? = null) : End
+        /**
+         * [fromElsewhere]: something in between answered, not AdTo. That connection works, so only the timer brings
+         * the next try: when a server is down, not every phone may ask again at once.
+         */
+        class Failed(val failure: String, val retryAfterMs: Long? = null, val fromElsewhere: Boolean = false) : End
     }
 
     private fun startTry() {
@@ -97,7 +101,7 @@ internal class InstallRegistrar(private val core: Core) : InstallSlot {
                 attempt(generation)
             } catch (e: Throwable) {
                 log.debug { "The install was not registered: ${(e as? AdtoError)?.forLog ?: e.javaClass.simpleName}" }
-                End.Failed(installFailure(e), (e as? AdtoError)?.retryAfterMs)
+                End.Failed(installFailure(e), (e as? AdtoError)?.retryAfterMs, e is AdtoError && isFromElsewhere(e))
             }
             core.save { ended(end, generation) }
         }
@@ -136,6 +140,7 @@ internal class InstallRegistrar(private val core: Core) : InstallSlot {
         try {
             return post()
         } catch (e: AdtoError) {
+            if (isFromElsewhere(e)) throw e
             val asked = e.retryAfterMs
             if (installRetryDecision(e.statusCode) != RetryDecision.RETRY_NOW || asked != null && asked > LONGEST_PAUSE_MS) throw e
             core.untilOptOut(generation) { delay(asked ?: backoffDelayMs(attempt = 1)) }
@@ -147,7 +152,7 @@ internal class InstallRegistrar(private val core: Core) : InstallSlot {
     private fun ended(end: End, generation: Int) {
         trying = null
         endedAtMs = clock.monoMs()
-        lastFailure = null
+        hadNoConnection = false
         val goesOn = core.canSend(generation)
         when (end) {
             End.Unbegun -> Unit
@@ -185,7 +190,7 @@ internal class InstallRegistrar(private val core: Core) : InstallSlot {
     private fun failed(end: End.Failed, goesOn: Boolean) {
         val failure = if (goesOn) end.failure else INTERRUPTED
         saved.update { it.copy(status = InstallStatus.FAILED, lastAttemptAtMs = clock.wallMs(), lastError = failure) }
-        lastFailure = failure
+        hadNoConnection = isConnectionFailure(failure) && !end.fromElsewhere
         if (!goesOn || !mayPass(failure)) return
         val wait = maxOf(RETRY_WAITS_MS[retries.coerceAtMost(RETRY_WAITS_MS.lastIndex)], end.retryAfterMs ?: 0)
         retries++

@@ -21,6 +21,7 @@ private val errorCode = Regex("[a-z0-9_.-]{1,40}")
 
 internal fun installFailure(e: Throwable): String {
     if (e !is AdtoError) return OTHER_FAILURE
+    if (isFromElsewhere(e)) return "connection"
     (e.cause as? TransportException)?.let {
         return when (it.kind) {
             TransportFailure.TIMEOUT -> "timeout"
@@ -29,13 +30,18 @@ internal fun installFailure(e: Throwable): String {
             TransportFailure.CONNECTION -> "connection"
         }
     }
-    return when (e.type) {
-        // AdTo names the request in every answer and never sends the SDK elsewhere, so that came from something in between.
-        AdtoError.Type.API -> if (e.requestId == null || e.statusCode in 300..399) "connection" else httpFailure("${e.statusCode}", e.code)
-        // So did this one.
-        AdtoError.Type.NETWORK -> "connection"
-        else -> OTHER_FAILURE
-    }
+    return if (e.type == AdtoError.Type.API) httpFailure("${e.statusCode}", e.code) else OTHER_FAILURE
+}
+
+/**
+ * Whether something between the phone and AdTo answered, such as a gateway whose
+ * server is down. AdTo names the request in every answer and never sends the SDK
+ * elsewhere.
+ */
+internal fun isFromElsewhere(e: AdtoError): Boolean = when (e.type) {
+    AdtoError.Type.API -> e.requestId == null || e.statusCode in 300..399
+    AdtoError.Type.NETWORK -> e.cause !is TransportException
+    else -> false
 }
 
 private fun httpFailure(status: String, code: String?): String =

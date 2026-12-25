@@ -205,27 +205,41 @@ class InstallRetryTests {
 
     @Test
     fun `the login page of a Wi-Fi network is a lost connection`() {
-        for ((requests, page) in listOf(
-            2 to Answer(200, "<html>Welcome</html>", fromServer = false),
-            2 to Answer(200, verdict, fromServer = false),
-            1 to Answer(403, "<html>Sign in</html>", fromServer = false),
-            1 to Answer(302, "", mapOf("location" to "https://login.example.com"), fromServer = false),
-            1 to Answer(307, "", mapOf("location" to "https://login.example.com")),
+        for (page in listOf(
+            Answer(200, "<html>Welcome</html>", fromServer = false),
+            Answer(200, verdict, fromServer = false),
+            Answer(403, "<html>Sign in</html>", fromServer = false),
+            Answer(503, "<html>Down</html>", fromServer = false),
+            Answer(302, "", mapOf("location" to "https://login.example.com"), fromServer = false),
+            Answer(307, "", mapOf("location" to "https://login.example.com")),
         )) {
             val at = "${page.status} ${page.body.take(5)}"
             val h = installHarness()
             h.transport.answer = { if (it.path == INSTALLS) page else null }
             h.open()
-            h.advance(1000)
-            assertEquals(at, requests, h.installs.size)
+            h.advance(29_999)
+            assertEquals("$at: no second request", 1, h.installs.size)
             assertEquals(at, "failed", h.savedInstall!!["status"])
             assertEquals(at, "connection", h.savedInstall!!["last_error"])
             assertNull(at, Adto.currentInstall)
             h.transport.answer = null
-            h.advance(30_000)
+            h.advance(1)
             assertEquals(at, "tracked", h.savedInstall!!["status"])
             assertEquals(at, "connection", h.installs.last()["previous_error"])
         }
+    }
+
+    @Test
+    fun `an answer from elsewhere leaves the next try to the timer, or every phone would ask a server that is down at once`() {
+        h.transport.answer = { if (it.path == INSTALLS) Answer(502, "Bad gateway", fromServer = false) else null }
+        h.open()
+        repeat(60) {
+            h.advance(31_000)
+            h.starts.comeBack()
+            h.settle()
+        }
+        // After 30 seconds, 2, 5, 10 and 10 minutes.
+        assertEquals(6, h.installs.size)
     }
 
     @Test
