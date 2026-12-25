@@ -2,6 +2,7 @@ package app.adto
 
 import app.adto.device.StateFile
 import app.adto.internal.Core
+import app.adto.internal.IsoTime
 import app.adto.internal.NoClaims
 import app.adto.internal.ReferrerAnswer
 import app.adto.internal.RegisteredInstall
@@ -61,18 +62,19 @@ class InstallConsentTests {
     }
 
     /** [reach] sets the moment up before the start, and gives what lets the SDK go on. [sent]: requests that are out by then. */
-    private class Moment(val name: String, val sent: Int = 0, val noted: Boolean = true, val afterMs: Long = 0, val reach: Run.() -> () -> Unit)
+    private class Moment(val name: String, val sent: Int = 0, val afterMs: Long = 0, val reach: Run.() -> () -> Unit)
 
     private fun held(read: String): Run.() -> () -> Unit = {
         h.device.hold(read);
         { h.device.release(read) }
     }
 
+    /** The settings wait for this read too, but only 2.5 s. Then the try begins. */
+    private val beforeTheFile = Moment("the time of the install is read", afterMs = 2600, reach = held("appInfo"))
+
     private val aboutToLeave = Moment("the request is about to leave") { h.transport.holdBeforeSend(INSTALLS)::release }
 
     private val whileReading = listOf(
-        // The settings wait for this read too, but only 2.5 s. Then the try begins.
-        Moment("the time of the install is read", noted = false, afterMs = 2600, reach = held("appInfo")),
         Moment("the device id is read", reach = held("deviceId")),
         Moment("the certificate is read", reach = held("signingCertificate")),
         Moment("the display is read", reach = held("displaySettings")),
@@ -98,7 +100,7 @@ class InstallConsentTests {
         for (moment in whileReading + inThePause) {
             val run = Run(moment).open()
             assertEquals(moment.name, moment.sent, run.sent)
-            if (moment.noted) assertEquals(moment.name, "pending", run.h.savedInstall!!["status"])
+            assertEquals(moment.name, "pending", run.h.savedInstall!!["status"])
             run.h.setEnabled(false)
             run.h.settle()
             // The try has ended at once, though the phone still reads. Only a request that began has to end first.
@@ -130,12 +132,50 @@ class InstallConsentTests {
     }
 
     @Test
+    fun `a no before the look at the file leaves nothing behind, and the yes after it makes the first try`() {
+        for (together in listOf(true, false)) {
+            val run = Run(beforeTheFile).open()
+            run.h.setEnabled(false)
+            if (!together) {
+                run.h.settle()
+                assertNull(run.h.savedInstall)
+                run.goOn()
+                run.h.advance(3_600_000)
+                assertNull(run.h.savedInstall)
+                assertEquals(0, run.sent)
+            }
+            run.h.setEnabled(true)
+            run.h.settle()
+            run.goOn()
+            run.h.advance(3_600_000)
+            assertEquals("$together", 1L, run.h.installs.single()["attempt"])
+            assertFalse("$together", "previous_error" in run.h.installs.single())
+            assertEquals("$together", "tracked", run.h.savedInstall!!["status"])
+        }
+    }
+
+    @Test
+    fun `a no at any turn of a start that waits for the last process's try starts no other one`() {
+        for (steps in 0..60) {
+            val h = installHarness()
+            val begun = IsoTime.write(h.clock.wallMs() - 10_000)
+            h.storage.put(StateFile.INSTALL, """{"v":2,"status":"pending","install_attempt_id":"a","attempt":1,"created_at":"$begun","attempted_at":"$begun"}""")
+            h.start()
+            h.starts.open()
+            h.onLineAfter(steps) { h.setEnabled(false) }
+            h.advance(3_600_000)
+            assertEquals("$steps", emptyList<Any>(), h.installs)
+            assertEquals("$steps", "pending", h.savedInstall!!["status"])
+        }
+    }
+
+    @Test
     fun `a yes after that no registers once, as the next try of the same install`() {
         for (together in listOf(true, false)) {
             for (moment in whileReading + inThePause) {
                 val at = "${moment.name}, together: $together"
                 val run = Run(moment).open()
-                val id = run.h.savedInstall?.get("install_attempt_id")
+                val id = run.h.savedInstall!!["install_attempt_id"]
                 run.h.setEnabled(false)
                 if (!together) run.h.advance(60_000)
                 run.h.setEnabled(true)
@@ -147,7 +187,7 @@ class InstallConsentTests {
                 val sent = run.h.installs.last()
                 assertEquals(at, 2L, sent["attempt"])
                 assertEquals(at, "interrupted", sent["previous_error"])
-                if (moment.noted) assertEquals(at, id, sent["install_attempt_id"])
+                assertEquals(at, id, sent["install_attempt_id"])
                 assertEquals(at, "tracked", run.h.savedInstall!!["status"])
                 assertEquals(at, listOf<String?>(INSTALL_ID), run.afterRegistered)
             }
@@ -232,7 +272,7 @@ class InstallConsentTests {
 
     @Test
     fun `a yes that waits for the settings starts the registration after them`() {
-        val run = Run(whileReading[1])
+        val run = Run(whileReading[0])
         run.h.transport.answer("/api/v1/sdk-config", "{}")
         run.open()
         val settings = run.h.transport.hold("/api/v1/sdk-config")
@@ -264,7 +304,7 @@ class InstallConsentTests {
 
     @Test
     fun `a second yes while a try runs starts no other one`() {
-        val run = Run(whileReading[1]).open()
+        val run = Run(whileReading[0]).open()
         run.h.setEnabled(true)
         run.goOn()
         run.h.advance(3_600_000)

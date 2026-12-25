@@ -74,6 +74,9 @@ internal class InstallRegistrar(private val core: Core) : InstallSlot {
     // --- one try ---
 
     private sealed interface End {
+        /** An opt-out came before the look at the file, so there is nothing to note. */
+        object Unbegun : End
+
         /** There is nothing to register. */
         object Settled : End
 
@@ -102,10 +105,9 @@ internal class InstallRegistrar(private val core: Core) : InstallSlot {
 
     private suspend fun attempt(generation: Int): End {
         val installedAt = core.untilOptOut(generation) { firstInstallTime() }
-        val decision = core.line.run {
-            saved.begin(installedAt)
-        }
+        val decision = core.line.run { if (core.canSend(generation)) saved.begin(installedAt) else null }
         val state = when (decision) {
+            null -> return End.Unbegun
             InstallDecision.Settled -> return End.Settled
             is InstallDecision.Busy -> return End.Busy(decision.againInMs)
             is InstallDecision.Start -> decision.state
@@ -142,6 +144,7 @@ internal class InstallRegistrar(private val core: Core) : InstallSlot {
         lastFailure = null
         val goesOn = core.canSend(generation)
         when (end) {
+            End.Unbegun -> Unit
             // An app that had another AdTo SDK may have the id in the install's own file only.
             End.Settled -> saved.current?.installId?.let(core.state::setInstallId)
             is End.Registered -> registered(end, goesOn, generation)
