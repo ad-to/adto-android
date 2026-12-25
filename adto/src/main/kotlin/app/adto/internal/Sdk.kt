@@ -44,6 +44,10 @@ internal class Sdk(
      */
     fun initialize(context: Context, config: AdtoConfig, sdkIdentity: String = SDK_IDENTITY) {
         try {
+            if (orNull(context) == null || orNull(config) == null) {
+                startErrors.add("Adto.initialize was called with null. AdTo did not start.")
+                return
+            }
             if (config.apiKey.isBlank()) {
                 startErrors.add("The API key is empty. AdTo did not start.")
                 return
@@ -107,6 +111,9 @@ internal class Sdk(
         val running = running ?: tooEarly() ?: return
         running.line.post(command = command)
     }
+
+    /** In place of a [call] that an app in Java made with null where a value is needed. */
+    fun calledWithNull(call: String) = postIfStarted { it.parts.log.debug { "Adto.$call was called with null. The call is ignored." } }
 
     /** Like [post], for what is no mistake before the start. */
     fun postIfStarted(command: (Core) -> Unit) {

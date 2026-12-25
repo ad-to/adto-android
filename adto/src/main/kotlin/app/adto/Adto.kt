@@ -4,7 +4,9 @@ import android.content.Context
 import android.content.Intent
 import app.adto.internal.Sdk
 import app.adto.internal.eventMetadata
+import app.adto.internal.orNull
 import app.adto.internal.screenParams
+import app.adto.internal.unlessNull
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
@@ -60,6 +62,8 @@ public object Adto {
     /** Names the signed-in customer. A repeat with the same values sends nothing. */
     @JvmStatic
     public fun identify(user: AdtoUser) {
+        // No customer is not a logout.
+        if (orNull(user)?.customerId == null) return sdk.calledWithNull("identify")
         sdk.post { it.telemetry.identify(user) }
     }
 
@@ -84,6 +88,7 @@ public object Adto {
     @JvmStatic
     @JvmOverloads
     public fun trackEvent(name: String, data: Map<String, Any?>? = null) {
+        if (orNull(name) == null) return sdk.calledWithNull("trackEvent")
         val copy = eventMetadata(data)
         sdk.post { it.telemetry.trackEvent(name, copy) }
     }
@@ -91,6 +96,7 @@ public object Adto {
     /** Records a purchase, renewal or refund. */
     @JvmStatic
     public fun trackConversion(conversion: AdtoConversion) {
+        if (orNull(conversion) == null) return sdk.calledWithNull("trackConversion")
         sdk.post { it.telemetry.trackConversion(conversion) }
     }
 
@@ -98,6 +104,7 @@ public object Adto {
     @JvmStatic
     @JvmOverloads
     public fun trackScreenView(name: String, params: Map<String, Any?>? = null) {
+        if (orNull(name) == null) return sdk.calledWithNull("trackScreenView")
         val copy = screenParams(params)
         sdk.post { it.telemetry.trackScreenView(name, copy) }
     }
@@ -128,6 +135,7 @@ public object Adto {
     /** Links that open the app, on the main thread. The same as [linkClicks]. */
     @JvmStatic
     public fun addLinkClickListener(listener: AdtoListener<AdtoLinkClick>): AdtoCancellable {
+        if (orNull(listener) == null) return AdtoCancellable { }
         val sdk = sdk
         return sdk.audience.links.add(listener) { added -> sdk.postIfStarted { it.linkListenerAdded(added) } }
     }
@@ -156,7 +164,7 @@ public object Adto {
     @JvmStatic
     @JvmSynthetic
     public suspend fun handleUrl(url: String): AdtoLinkClick? =
-        sdk.askOr(null) { core, reply -> core.links.handleUrl(url, reply) }
+        sdk.askOr(null, unlessNull(url) { core, reply -> core.links.handleUrl(url, reply) })
 
     /**
      * A link the user tapped inside the app: counted as an open, not as a
@@ -164,7 +172,7 @@ public object Adto {
      */
     @JvmStatic
     public fun handleUrl(url: String, callback: AdtoCallback<AdtoLinkClick?>) {
-        sdk.askOr(null, callback) { core, reply -> core.links.handleUrl(url, reply) }
+        sdk.askOr(null, callback, unlessNull(url) { core, reply -> core.links.handleUrl(url, reply) })
     }
 
     /**
@@ -180,6 +188,7 @@ public object Adto {
     /** The server's answer about this install, on the main thread. The same as [installs]. */
     @JvmStatic
     public fun addInstallListener(listener: AdtoListener<AdtoInstall>): AdtoCancellable {
+        if (orNull(listener) == null) return AdtoCancellable { }
         val sdk = sdk
         return sdk.audience.installs.add(listener) { added -> sdk.postIfStarted { it.installListenerAdded(added) } }
     }
@@ -203,36 +212,36 @@ public object Adto {
     @JvmStatic
     @JvmSynthetic
     public suspend fun createLink(request: AdtoLinkRequest): AdtoLink =
-        sdk.ask { core, reply -> core.links.createLink(request, reply) }
+        sdk.ask(unlessNull(orNull(request)?.slug) { core, reply -> core.links.createLink(request, reply) })
 
     /** Creates a link. Needs a key that may create links (`links:write`), else it fails with status 403. */
     @JvmStatic
     public fun createLink(request: AdtoLinkRequest, callback: AdtoCallback<AdtoLink>) {
-        sdk.ask(callback) { core, reply -> core.links.createLink(request, reply) }
+        sdk.ask(callback, unlessNull(orNull(request)?.slug) { core, reply -> core.links.createLink(request, reply) })
     }
 
     /** The link a customer invites others with: made at the first call, the same one at every later call. */
     @JvmStatic
     @JvmSynthetic
     public suspend fun createReferralLink(customerId: String, campaign: String? = null): AdtoLink =
-        sdk.ask { core, reply -> core.links.createReferralLink(customerId, campaign, reply) }
+        sdk.ask(unlessNull(customerId) { core, reply -> core.links.createReferralLink(customerId, campaign, reply) })
 
     /** The link a customer invites others with: made at the first call, the same one at every later call. */
     @JvmStatic
     public fun createReferralLink(customerId: String, campaign: String?, callback: AdtoCallback<AdtoLink>) {
-        sdk.ask(callback) { core, reply -> core.links.createReferralLink(customerId, campaign, reply) }
+        sdk.ask(callback, unlessNull(customerId) { core, reply -> core.links.createReferralLink(customerId, campaign, reply) })
     }
 
     /** What AdTo knows about a link. */
     @JvmStatic
     @JvmSynthetic
     public suspend fun resolveLink(username: String, slug: String): AdtoLinkResolution =
-        sdk.ask { core, reply -> core.links.resolveLink(username, slug, reply) }
+        sdk.ask(unlessNull(username, slug) { core, reply -> core.links.resolveLink(username, slug, reply) })
 
     /** What AdTo knows about a link. */
     @JvmStatic
     public fun resolveLink(username: String, slug: String, callback: AdtoCallback<AdtoLinkResolution>) {
-        sdk.ask(callback) { core, reply -> core.links.resolveLink(username, slug, reply) }
+        sdk.ask(callback, unlessNull(username, slug) { core, reply -> core.links.resolveLink(username, slug, reply) })
     }
 
     /** What is set up wrongly: start errors, key, package, link domains. */

@@ -56,6 +56,9 @@ kotlin {
         // Kotlin 2.5 warns that a later compiler drops level 2.2. The level is a
         // promise to apps with an older Kotlin, so it stays until then.
         freeCompilerArgs.add("-Xsuppress-version-warnings")
+        // Else a null that an app in Java gives for a value that cannot be null
+        // throws into the app. `orNull` looks for it instead.
+        freeCompilerArgs.add("-Xno-param-assertions")
     }
 }
 

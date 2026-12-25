@@ -1,6 +1,7 @@
 package app.adto
 
 import app.adto.internal.eventMetadata
+import app.adto.internal.orNull
 
 /** A purchase, renewal, refund or cancellation, for [Adto.trackConversion]. */
 public class AdtoConversion private constructor(builder: Builder) {
@@ -63,7 +64,9 @@ public class AdtoConversion private constructor(builder: Builder) {
         public fun quantity(value: Int?): Builder = apply { quantity = value }
 
         /** Default: [AdtoTransactionType.PURCHASE]. */
-        public fun transactionType(value: AdtoTransactionType): Builder = apply { transactionType = value }
+        public fun transactionType(value: AdtoTransactionType): Builder = apply {
+            transactionType = orNull(value) ?: AdtoTransactionType.PURCHASE
+        }
 
         /** May hold what [Adto.trackEvent] takes, and is copied like it. */
         public fun metadata(value: Map<String, Any?>?): Builder = apply { metadata = eventMetadata(value) }
