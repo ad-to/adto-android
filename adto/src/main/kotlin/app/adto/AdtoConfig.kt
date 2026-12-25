@@ -2,7 +2,8 @@ package app.adto
 
 /** The settings the SDK starts with. */
 public class AdtoConfig private constructor(builder: Builder) {
-    public val apiKey: String = builder.apiKey
+    /** Without the spaces and line ends that copying can add. */
+    public val apiKey: String = builder.apiKey.trim()
     public val enabled: Boolean = builder.enabled
     public val baseUrl: String? = builder.baseUrl
     public val linkRootDomain: String? = builder.linkRootDomain

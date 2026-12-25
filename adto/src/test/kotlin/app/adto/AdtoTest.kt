@@ -76,6 +76,12 @@ class AdtoTest {
     }
 
     @Test
+    fun `a key that was copied with a line end is good`() {
+        h.start(AdtoConfig.Builder(" ${Harness.API_KEY}\n").build())
+        assertEquals(Harness.API_KEY, h.now { h.sdk.ask { core, reply -> reply.success(core.config.apiKey) } })
+    }
+
+    @Test
     fun `a second start changes nothing and is reported`() {
         h.start()
         h.start(Harness.config().enabled(false).build())
