@@ -1,6 +1,8 @@
 package app.adto.internal
 
+import app.adto.AdtoLink
 import app.adto.AdtoLinkClick
+import app.adto.AdtoLinkRequest
 import app.adto.AdtoLinkResolution
 import java.util.Date
 import kotlinx.coroutines.Job
@@ -83,9 +85,10 @@ internal class ArrivedLink(
 internal class LinkPipeline(
     private val core: Core,
     private val reports: LinkReports = NoLinkReports(),
-) : NoLinks() {
+) : LinkSlot {
     private val log = core.parts.log
     private val clock = core.parts.clock
+    private val api = LinkApi(core)
 
     private var ready = false
 
@@ -370,6 +373,15 @@ internal class LinkPipeline(
         readByApp = null
         core.linkListeners.now.forEach(::listenerAdded)
     }
+
+    // --- the app's own calls ---
+
+    override fun createLink(request: AdtoLinkRequest, reply: Reply<AdtoLink>) = api.createLink(request, reply)
+
+    override fun createReferralLink(customerId: String, campaign: String?, reply: Reply<AdtoLink>) =
+        api.createReferralLink(customerId, campaign, reply)
+
+    override fun resolveLink(username: String, slug: String, reply: Reply<AdtoLinkResolution>) = api.resolveLink(username, slug, reply)
 
     companion object {
         /** The same address within this time is the same tap. */
