@@ -43,6 +43,7 @@ internal interface InstallSlot {
     /** Starts a try to register the install, and the daily ping. */
     fun collectionOn(cause: Cause)
 
+    /** Can come more than once, and without a [collectionOn] before it: an opt-out that failed is done again at each return. */
     fun collectionOff()
 
     /** The app came back to the screen. */
@@ -51,7 +52,7 @@ internal interface InstallSlot {
     /**
      * Registers again when the last try failed and a retry is due. [force]: the
      * connection may be back (an event batch went through), so do not wait for
-     * the retry's time.
+     * the retry's time. Does nothing while a try runs.
      */
     fun retry(force: Boolean)
 

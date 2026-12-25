@@ -107,10 +107,14 @@ class ConsentQueueTests {
 
     @Test
     fun `a registration that never ends holds events up for 45 seconds, not forever`() {
+        var retries = 0
         h.wiring = Wiring(
             install = {
                 object : NoInstall() {
                     override suspend fun awaitBeforeEvents(generation: Int) = awaitCancellation()
+                    override fun retry(force: Boolean) {
+                        retries++
+                    }
                 }
             },
             telemetry = ::SmallTelemetry,
@@ -124,6 +128,7 @@ class ConsentQueueTests {
         h.advance(1)
         assertEquals(listOf(listOf("x")), names)
         assertTrue(call.isDone)
+        assertEquals("its try still runs", 0, retries)
     }
 
     @Test

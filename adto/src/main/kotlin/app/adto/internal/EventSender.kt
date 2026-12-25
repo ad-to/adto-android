@@ -9,7 +9,13 @@ internal class EventSender(private val core: Core) {
         // The first events should name the install. A registration that runs now gets some time for that, but one
         // that never ends must not hold up all events.
         val install = core.line.run { if (it.collecting && it.installId == null) it.install else null }
-        if (install != null) core.untilOptOut(generation) { withTimeoutOrNull(INSTALL_WAIT_MS) { install.awaitBeforeEvents(generation) } }
+        // Then its try may still be running, and a second one beside it could register twice.
+        var installIsStuck = false
+        if (install != null) {
+            core.untilOptOut(generation) {
+                installIsStuck = withTimeoutOrNull(INSTALL_WAIT_MS) { install.awaitBeforeEvents(generation) } == null
+            }
+        }
         val deviceId = withTimeoutOrNull(DEVICE_ID_WAIT_MS) { core.deviceValues.deviceId(generation) }
         var installId: String? = null
         val request = ApiRequest(
@@ -47,7 +53,7 @@ internal class EventSender(private val core: Core) {
             if (!core.canSend(generation) || !core.collecting) return@save
             val sentId = installId
             when {
-                sentId == null -> if (core.installId == null) core.install.retry(force = true)
+                sentId == null -> if (core.installId == null && !installIsStuck) core.install.retry(force = true)
                 answer.body.string("action") == "reregister" -> core.install.recover(sentId)
             }
         }
