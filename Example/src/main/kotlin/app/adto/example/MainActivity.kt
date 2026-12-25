@@ -145,7 +145,7 @@ class MainActivity : Activity() {
                     try {
                         Adto.setEnabled(on)
                     } finally {
-                        // What the SDK saved, also when the call failed.
+                        // What holds now, also when the call failed.
                         saved = Adto.isEnabled()
                         switch.isChecked = saved
                         switch.isEnabled = true
