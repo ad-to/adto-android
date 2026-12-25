@@ -79,11 +79,17 @@ internal class ReferrerAnswer(
 )
 
 /** An install the server just accepted. */
-internal class RegisteredInstall(val install: AdtoInstall, val referrer: ReferrerAnswer)
+internal class RegisteredInstall(val install: AdtoInstall, val referrer: ReferrerAnswer) {
+    /** For a try it had before, the server answers what it said then, and does not look at the referrer of this one. */
+    val isReferrerUnseen get() = install.replayed && referrer.hasReferrer
+}
 
 /** The install referrer, and what is claimed after the registration. */
 internal interface ClaimsSlot {
-    /** The answer after [timeoutMs] at the latest. A read that is still running then goes on for a late claim. */
+    /**
+     * The answer less than a second after [timeoutMs] at the latest, which counts as
+     * half a second to a minute. A read that is still running then goes on for a late claim.
+     */
     suspend fun referrers(timeoutMs: Long): ReferrerAnswer
 
     fun afterRegistered(outcome: RegisteredInstall, generation: Int)

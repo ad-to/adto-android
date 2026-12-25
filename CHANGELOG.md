@@ -35,6 +35,9 @@ The first version will be 1.0.0-beta.1. Nothing is published yet.
 - The registration of the install. It is tried again without counting the install twice, also after a
   restart, and an install that the server lost is registered again. Install listeners and
   `currentInstall` get the verdict.
+- The install referrers of Google Play, Huawei, Samsung, Xiaomi and vivo go with the registration. It waits
+  for them for `installReferrerTimeoutMs`, a minute at most. A referrer that comes later is sent once, and
+  a store that has not answered is asked again at five later starts.
 - A ping once a day, only when the app lets the SDK collect the device tier.
 - The links that open the app: `linkClicks`, `addLinkClickListener`, `getInitialLink`, `onNewIntent` and
   `handleUrl` give them to the app, in the order they came. They are not reported yet, and come

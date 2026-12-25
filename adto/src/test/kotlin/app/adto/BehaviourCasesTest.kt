@@ -47,19 +47,11 @@ class BehaviourCasesTest {
 
     /** What has to be built before a case can pass. A case that passes has to leave the list. */
     private val waiting = listOf(
-        "what the stores know about the install" to """
-            consent-no-and-yes-during-referrer-read referrer-with-the-install referrer-click-beats-none
-            referrer-sent-then-click referrer-five-later-reads referrer-late-first-one referrer-after-the-install
-            referrer-claim-offline referrer-replayed-registration
-        """,
         "links and their reports" to """
             link-launch-delivered-twice link-waits-for-first-listener link-expires-after-60-seconds link-newest-waits
             link-delivered-in-order link-same-url-again link-slow-details link-parked-before-consent link-inside-the-app
             link-read-by-the-app clock-refused-link consent-no-then-yes event-names-the-last-open early-link
-            early-initial-link consent-config-off-then-yes
-        """,
-        "links and their reports, and what the stores know about the install" to """
-            link-does-not-hold-the-start
+            early-initial-link consent-config-off-then-yes link-does-not-hold-the-start
         """,
     ).flatMap { (needs, cases) -> ids(cases).map { it to needs } }.toMap()
 
@@ -69,7 +61,7 @@ class BehaviourCasesTest {
             link-launch-delivered-twice link-waits-for-first-listener link-expires-after-60-seconds link-newest-waits
             link-delivered-in-order link-same-url-again link-slow-details link-parked-before-consent link-inside-the-app
             link-read-by-the-app clock-refused-link early-link early-initial-link consent-no-then-yes
-            event-names-the-last-open consent-config-off-then-yes
+            event-names-the-last-open consent-config-off-then-yes link-does-not-hold-the-start
         """,
     )
 

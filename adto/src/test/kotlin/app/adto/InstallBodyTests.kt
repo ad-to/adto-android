@@ -326,6 +326,16 @@ class InstallBodyTests {
     }
 
     @Test
+    fun `no read holds the registration for more than a minute, whatever the app sets`() {
+        val h = harness()
+        listOf("deviceId", "hardware", "screen").forEach(h.device::hold)
+        h.start(Harness.config().installReferrerTimeoutMs(Long.MAX_VALUE).build())
+        h.starts.open()
+        h.advance(60_000)
+        assertEquals(1, h.installs.size)
+    }
+
+    @Test
     fun `the reads run at the same time`() {
         val h = harness()
         listOf("signingCertificate", "deviceId", "hardware", "screen", "carrier", "webViewUserAgent").forEach { h.device.delays[it] = 1000 }

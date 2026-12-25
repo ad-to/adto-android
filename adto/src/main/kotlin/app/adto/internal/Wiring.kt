@@ -6,7 +6,7 @@ package app.adto.internal
  */
 internal class Wiring(
     val install: (Core) -> InstallSlot = { InstallRegistrar(it) },
-    val claims: (Core) -> ClaimsSlot = { NoClaims() },
+    val claims: (Core) -> ClaimsSlot = { LateClaims(it) },
     val links: (Core) -> LinkSlot = { LinkPipeline(it) },
     val telemetry: (Core) -> TelemetrySlot = { Telemetry(it) },
     val reports: (Core) -> ReportsSlot = { NoReports() },
