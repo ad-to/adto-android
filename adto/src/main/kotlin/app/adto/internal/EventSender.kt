@@ -9,7 +9,7 @@ internal class EventSender(private val core: Core) {
         // The first events should name the install. A registration that runs now gets some time for that, but one
         // that never ends must not hold up all events.
         val install = core.line.run { if (it.collecting && it.installId == null) it.install else null }
-        // Then its try may still be running, and a second one beside it could register twice.
+        // Then its try may still be running, so there is nothing to try again.
         var installIsStuck = false
         if (install != null) {
             core.untilOptOut(generation) {
