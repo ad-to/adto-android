@@ -6,9 +6,10 @@ import kotlinx.coroutines.withTimeoutOrNull
 /** Sends one batch of the [EventQueue]. Called from its job. */
 internal class EventSender(private val core: Core) {
     suspend fun send(batch: List<Map<String, Any?>>, generation: Int): BatchOutcome {
-        // The first events should name the install. A registration that runs now gets some time for that.
+        // The first events should name the install. A registration that runs now gets some time for that, but one
+        // that never ends must not hold up all events.
         val install = core.line.run { if (it.collecting && it.installId == null) it.install else null }
-        if (install != null) core.untilOptOut(generation) { install.awaitBeforeEvents(generation) }
+        if (install != null) core.untilOptOut(generation) { withTimeoutOrNull(INSTALL_WAIT_MS) { install.awaitBeforeEvents(generation) } }
         val deviceId = withTimeoutOrNull(DEVICE_ID_WAIT_MS) { core.deviceValues.deviceId(generation) }
         var installId: String? = null
         val request = ApiRequest(
@@ -55,6 +56,8 @@ internal class EventSender(private val core: Core) {
 
     private companion object {
         val ACCEPTED = (200..299).toSet()
+
+        const val INSTALL_WAIT_MS = 45_000L
 
         /** Without it the batch still names the install, so events do not wait long for a phone that is stuck. */
         const val DEVICE_ID_WAIT_MS = 1500L

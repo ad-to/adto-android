@@ -11,6 +11,7 @@ import app.adto.testing.Harness
 import app.adto.testing.SmallInstall
 import app.adto.testing.SmallTelemetry
 import app.adto.testing.WorkingSlots
+import kotlinx.coroutines.awaitCancellation
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -102,6 +103,27 @@ class ConsentQueueTests {
         Adto.trackEvent("x")
         flush()
         assertEquals("install-9", batches.single().json["install_id"])
+    }
+
+    @Test
+    fun `a registration that never ends holds events up for 45 seconds, not forever`() {
+        h.wiring = Wiring(
+            install = {
+                object : NoInstall() {
+                    override suspend fun awaitBeforeEvents(generation: Int) = awaitCancellation()
+                }
+            },
+            telemetry = ::SmallTelemetry,
+        )
+        launch()
+        Adto.trackEvent("x")
+        val call = flush()
+        h.advance(44_999)
+        assertEquals(emptyList<Any>(), names)
+        assertFalse(call.isDone)
+        h.advance(1)
+        assertEquals(listOf(listOf("x")), names)
+        assertTrue(call.isDone)
     }
 
     @Test

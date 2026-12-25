@@ -61,7 +61,7 @@ internal interface InstallSlot {
     /** Whether an earlier process registered this install. */
     suspend fun registeredBefore(): Boolean
 
-    /** Returns once the install try that an event batch waits for has ended, or took too long. */
+    /** Returns once the install try that an event batch waits for has ended. The batch waits 45 seconds at most. */
     suspend fun awaitBeforeEvents(generation: Int)
 }
 
