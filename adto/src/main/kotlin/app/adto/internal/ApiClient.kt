@@ -132,6 +132,13 @@ private const val LINK_ROOT = "adto.app"
 /** Where the API is, without a slash at the end. */
 internal val AdtoConfig.apiUrl: String get() = baseUrl?.trim()?.trimEnd('/')?.ifEmpty { null } ?: API_URL
 
+/** Only for a server on the developer's own computer; the last one is that computer, seen from an emulator. */
+private val hostsWithoutTls = setOf("localhost", "127.0.0.1", "[::1]", "10.0.2.2")
+
+/** Whether the key and the ids would go through the network for all to read. */
+internal val AdtoConfig.isUnprotected: Boolean
+    get() = apiUrl.startsWith("http://", ignoreCase = true) && LinkUrl.parse(apiUrl)?.host !in hostsWithoutTls
+
 /** The domain whose subdomains are the accounts' links. Null: the host of [apiUrl], which the app has set itself. */
 internal val AdtoConfig.linkRoot: String?
     get() = linkRootDomain?.trim()?.trimEnd('.')?.ifEmpty { null } ?: LINK_ROOT.takeIf { baseUrl.isNullOrBlank() }

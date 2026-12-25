@@ -54,7 +54,7 @@ public class AdtoConfig private constructor(builder: Builder) {
          */
         public fun enabled(value: Boolean): Builder = apply { enabled = value }
 
-        /** The address of the API, when it is not AdTo's own. */
+        /** The address of the API, when it is not AdTo's own. With `http://` the SDK starts only for a server on your own computer. */
         public fun baseUrl(value: String?): Builder = apply { baseUrl = value }
 
         /**

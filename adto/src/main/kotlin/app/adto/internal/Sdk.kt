@@ -38,6 +38,10 @@ internal class Sdk(
                 startErrors.add("The API key is empty. AdTo did not start.")
                 return
             }
+            if (config.isUnprotected) {
+                startErrors.add("The base URL has to begin with https://, except for a server on your own computer. AdTo did not start.")
+                return
+            }
             if (!started.compareAndSet(false, true)) {
                 startErrors.add("Adto.initialize was called again. Only the first call counts.")
                 return
