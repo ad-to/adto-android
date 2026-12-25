@@ -154,7 +154,10 @@ val copyRobolectricSdks = tasks.register<Sync>("copyRobolectricSdks") {
 }
 tasks.withType<Test>().configureEach {
     testLogging.exceptionFormat = TestExceptionFormat.FULL
+    // Most of a test class's time is the start of an Android version.
+    maxParallelForks = 2
     inputs.files(copyRobolectricSdks).withPathSensitivity(PathSensitivity.RELATIVE)
+    systemProperty("adto.version", project.version)
     systemProperty("robolectric.dependency.dir", layout.buildDirectory.dir("robolectric-sdks").get().asFile.path)
 }
 
