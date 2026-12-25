@@ -1,0 +1,19 @@
+# Gradle and Kotlin
+.gradle/
+.kotlin/
+build/
+
+# Android Studio and the local SDK path
+.idea/
+*.iml
+local.properties
+captures/
+
+# Signing keys and secrets
+*.jks
+*.keystore
+*.asc
+*.gpg
+.env
+
+.DS_Store

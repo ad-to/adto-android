@@ -1,0 +1,4 @@
+# The shared files are compared byte for byte, so no checkout may change a line ending.
+* text=auto eol=lf
+*.bat text eol=crlf
+*.jar binary
