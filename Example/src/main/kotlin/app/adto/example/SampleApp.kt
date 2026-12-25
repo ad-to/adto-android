@@ -25,6 +25,8 @@ class SampleApp : Application() {
         if (BuildConfig.ADTO_KEY.isEmpty()) return note("No SDK key. Put one in Example/adto.properties, see README.md.")
 
         // Before the start: the link that opened the app and the install answer come soon after it.
+        // Links from Adto.handleUrl come to this listener too, with inApp set. An app opens the screen
+        // here or from handleUrl's answer, never from both.
         Adto.addLinkClickListener { note(describe(it)) }
         Adto.addInstallListener { note(describe(it)) }
 
@@ -48,7 +50,7 @@ class SampleApp : Application() {
 
     private fun describe(install: AdtoInstall): String {
         val headline = if (install.matched) "Install from the link /${install.slug} (${install.matchSource})" else "Install without a link"
-        val route = install.deepLink ?: install.routing?.deepLink
+        val route = install.routing?.deepLink ?: install.deepLink
         return "$headline\nLeads to: ${route ?: "nothing"}\n$install"
     }
 }

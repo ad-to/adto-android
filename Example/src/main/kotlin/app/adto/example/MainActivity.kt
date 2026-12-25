@@ -37,6 +37,7 @@ class MainActivity : Activity() {
 
     /** Where the next view goes. */
     private lateinit var content: LinearLayout
+    private var show: () -> Unit = {}
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -104,7 +105,7 @@ class MainActivity : Activity() {
         content = answers
         title("What came in (UTC)")
         val notes = text("", selectable = true)
-        val show = { notes.text = app.notes.joinToString("\n\n") }
+        show = { notes.text = app.notes.joinToString("\n\n") }
         app.onNote = show
         show()
     }
@@ -117,7 +118,8 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
-        app.onNote = null
+        // A new screen can be there already.
+        if (app.onNote === show) app.onNote = null
         scope.cancel()
         super.onDestroy()
     }
@@ -133,9 +135,23 @@ class MainActivity : Activity() {
         content.addView(switch, MATCH_PARENT, dp(48))
         if (BuildConfig.ADTO_KEY.isEmpty()) return
         scope.launch {
-            switch.isChecked = Adto.isEnabled()
+            var saved = Adto.isEnabled()
+            switch.isChecked = saved
             switch.isEnabled = true
-            switch.setOnCheckedChangeListener { _, on -> act("Collection ${if (on) "on" else "off"}") { Adto.setEnabled(on) } }
+            switch.setOnCheckedChangeListener { _, on ->
+                if (on == saved) return@setOnCheckedChangeListener
+                switch.isEnabled = false
+                act("Collection ${if (on) "on" else "off"}") {
+                    try {
+                        Adto.setEnabled(on)
+                    } finally {
+                        // What the SDK saved, also when the call failed.
+                        saved = Adto.isEnabled()
+                        switch.isChecked = saved
+                        switch.isEnabled = true
+                    }
+                }
+            }
         }
     }
 
@@ -180,9 +196,12 @@ class MainActivity : Activity() {
         startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 
-    private fun diagnostics() = answer("Diagnostics") {
-        val found = Adto.diagnostics()
-        if (found.isOk) "all right" else (found.startErrors + found.warnings).joinToString("\n") { "- $it" }
+    private fun diagnostics() {
+        if (BuildConfig.ADTO_KEY.isEmpty()) return app.note("Diagnostics: no SDK key, so the SDK was not started")
+        answer("Diagnostics") {
+            val found = Adto.diagnostics()
+            if (found.isOk) "all right" else (found.startErrors + found.warnings).joinToString("\n") { "- $it" }
+        }
     }
 
     /** For a call without an answer. */

@@ -37,4 +37,4 @@ the repository and run `example`.
   installs from it and identifies another customer is the referral. A phone that had the app before is not.
 - **No collection:** switch it off. Nothing is sent then, except what you ask for: a new link or `Resolve`.
 
-The full text of every line is in the log too: `adb logcat -s AdtoSample AdTo`.
+Every line is in the log too (the log cuts very long ones): `adb logcat -s AdtoSample AdTo`.

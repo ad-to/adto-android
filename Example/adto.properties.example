@@ -4,7 +4,7 @@
 key=
 
 # The host of your links, without https://
-linkHost=yourname.adto.app
+linkHost=yourname.example.com
 
 # test or live: which environment the key belongs to.
 environment=test
