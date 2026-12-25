@@ -20,7 +20,7 @@ internal fun signatureHeaders(apiKey: String, body: ByteArray, nowMs: Long): Lis
     )
 }
 
-private fun ByteArray.toHex(): String = buildString(size * 2) {
+internal fun ByteArray.toHex(): String = buildString(size * 2) {
     for (byte in this@toHex) {
         val value = byte.toInt() and 0xff
         append(HEX[value shr 4]).append(HEX[value and 0xf])

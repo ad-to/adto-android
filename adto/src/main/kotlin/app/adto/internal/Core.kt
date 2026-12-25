@@ -35,7 +35,7 @@ internal class Core(
 
     val serverClock = ServerClock(parts.clock)
     val api = ApiClient(line, config, parts.transport, parts.clock)
-    val settings = ServerSettings(this, SdkSettingsStore(parts.storage, parts.clock, parts.log)) {
+    val settings = ServerSettings(this, SdkSettingsStore(parts.storage, parts.clock, parts.log, settingsOwner(config))) {
         parts.device.appInfo().packageName
     }
 
@@ -75,10 +75,7 @@ internal class Core(
         if (on) {
             val changed = !enabled
             enabled = true
-            if (changed && screenShown) {
-                settings.refresh()
-                collectionOn(Cause.YES)
-            }
+            if (changed && screenShown) collectWithSettings(Cause.YES)
         } else {
             generation++
             permits.forEach { it.revoke() }
@@ -107,8 +104,13 @@ internal class Core(
         screenShown = true
         // Off: links still go to the app, and need nothing from the server.
         if (!enabled) return letLinksThrough()
+        collectWithSettings(Cause.SCREEN)
+    }
+
+    /** What the account chose holds from the first request on. An opt-out while this waits stops it. */
+    private fun collectWithSettings(cause: Cause) {
         val generation = generation
-        settings.beforeStart { if (canSend(generation)) collectionOn(Cause.SCREEN) }
+        settings.beforeStart { if (canSend(generation)) collectionOn(cause) }
     }
 
     private fun letLinksThrough() {

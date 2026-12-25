@@ -7,6 +7,7 @@ import app.adto.internal.LinkName
 import app.adto.internal.ServerSettings
 import app.adto.internal.asObject
 import app.adto.internal.linkName
+import app.adto.internal.settingsOwner
 import app.adto.testing.FakeClock
 import app.adto.testing.Fixtures
 import app.adto.testing.Harness
@@ -40,9 +41,15 @@ class SettingsTests {
         h.settle()
     }
 
-    private fun save(fetchedAt: String) = h.storage.put(
+    private fun save(fetchedAt: String, vararg more: Pair<String, Any?>) = h.storage.put(
         StateFile.SERVER_CONFIG,
-        Json.write(mapOf("fetched_at" to fetchedAt, "config" to Fixtures.wireObject("sdk-config") + ("username" to "old"))),
+        Json.write(
+            mapOf(
+                "fetched_at" to fetchedAt,
+                "owner" to settingsOwner(Harness.config().build()),
+                "config" to Fixtures.wireObject("sdk-config") + ("username" to "old") + more,
+            ),
+        ),
     )
 
     @Test
@@ -81,7 +88,7 @@ class SettingsTests {
         assertEquals("acme", current?.username)
         assertEquals("one request, and the work began once", 1, h.transport.sent.size)
         assertEquals(begun, slots.calls)
-        assertTrue(h.storage.text(StateFile.SERVER_CONFIG)!!.startsWith("{\"fetched_at\":\"2026-12-25T10:00:02.500Z\",\"config\":{\"app_id\":"))
+        assertTrue(h.storage.text(StateFile.SERVER_CONFIG)!!.contains("\"config\":{\"app_id\":"))
     }
 
     @Test
@@ -162,14 +169,23 @@ class SettingsTests {
     }
 
     @Test
-    fun `the settings another SDK saved are good too`() {
+    fun `reads a time as other SDKs write it`() {
         val config = Json.write(Fixtures.wireObject("sdk-config"))
         // Flutter writes the phone's own time, without a zone and with six digits.
         val local = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS", Locale.ROOT).format(Date(FakeClock.START_MS - 60_000)) + "123"
-        h.storage.put(StateFile.SERVER_CONFIG, "\uFEFF{\"fetched_at\":\"$local\",\"config\":$config}")
+        h.storage.put(StateFile.SERVER_CONFIG, "\uFEFF{\"fetched_at\":\"$local\",\"owner\":\"${settingsOwner(Harness.config().build())}\",\"config\":$config}")
         open()
         assertEquals(emptyList<String>(), h.transport.paths)
         assertEquals("acme", current?.username)
+    }
+
+    @Test
+    fun `settings that do not say whose they are count as none`() {
+        h.storage.put(StateFile.SERVER_CONFIG, Json.write(mapOf("fetched_at" to IsoTime.write(FakeClock.START_MS), "config" to Fixtures.wireObject("sdk-config"))))
+        h.transport.hold(path)
+        open()
+        assertEquals(listOf("GET $path"), h.transport.paths)
+        assertNull(current)
     }
 
     @Test
@@ -203,13 +219,86 @@ class SettingsTests {
         assertEquals(listOf("links ready"), slots.calls)
         slots.calls.clear()
         val hold = h.transport.hold(path)
-        Adto.setEnabled(true, null)
-        h.settle()
-        assertEquals("a yes does not wait for them", listOf("install on YES", "links on YES"), slots.calls)
+        h.now { Adto.setEnabled(true) }
+        assertEquals("the app does not wait, the work does", emptyList<String>(), slots.calls)
         assertEquals(1, h.transport.sent.size)
         hold.release()
         h.settle()
+        assertEquals(listOf("install on YES", "links on YES"), slots.calls)
         assertEquals("acme", current?.username)
+    }
+
+    @Test
+    fun `a yes waits no longer for the settings than a start does, and not for old ones`() {
+        h.start(Harness.config().enabled(false).build())
+        h.starts.open()
+        h.settle()
+        slots.calls.clear()
+        val hold = h.transport.hold(path)
+        Adto.setEnabled(true, null)
+        h.advance(ServerSettings.START_WAIT_MS - 1)
+        assertEquals(emptyList<String>(), slots.calls)
+        h.advance(1)
+        val begun = listOf("install on YES", "links on YES")
+        assertEquals(begun, slots.calls)
+        hold.release()
+        h.advance(10_000)
+        assertEquals("once", begun, slots.calls)
+
+        h.advance(4_000_000)
+        h.transport.hold(path)
+        Adto.setEnabled(false, null)
+        h.settle()
+        slots.calls.clear()
+        Adto.setEnabled(true, null)
+        h.settle()
+        assertEquals("old ones will do", begun, slots.calls)
+        assertEquals("and new ones are on their way", 2, h.transport.sent.size)
+    }
+
+    @Test
+    fun `a no while a yes waits stops it`() {
+        h.start(Harness.config().enabled(false).build())
+        h.starts.open()
+        h.settle()
+        slots.calls.clear()
+        val hold = h.transport.hold(path)
+        Adto.setEnabled(true, null)
+        h.settle()
+        Adto.setEnabled(false, null)
+        h.settle()
+        hold.release()
+        h.advance(10_000)
+        assertEquals(listOf("install off", "links off", "telemetry off"), slots.calls)
+        assertNull(current)
+    }
+
+    @Test
+    fun `saved settings belong to one key and one server`() {
+        open()
+        assertFalse("the key is not in the file", Harness.API_KEY in h.storage.text(StateFile.SERVER_CONFIG)!!)
+        fun requestsWith(config: AdtoConfig): Int {
+            h.relaunch(config)
+            h.starts.open()
+            h.settle()
+            return h.transport.paths.size
+        }
+        assertEquals("the same", 0, requestsWith(Harness.config().build()))
+        assertEquals("the same, written another way", 0, requestsWith(Harness.config().baseUrl("https://api.adto.app/").build()))
+        h.transport.hold(path)
+        val otherKey = AdtoConfig.Builder("adto_other").baseUrl("https://api.adto.app").build()
+        for (other in listOf(otherKey, Harness.config().baseUrl("https://x.example.com").build())) {
+            assertEquals(1, requestsWith(other))
+            assertNull(current)
+        }
+    }
+
+    @Test
+    fun `settings can be good for any time without an end`() {
+        save(IsoTime.write(FakeClock.START_MS - 1000), "cache_seconds" to Long.MAX_VALUE)
+        open()
+        assertEquals(emptyList<String>(), h.transport.paths)
+        assertEquals("old", current?.username)
     }
 
     @Test
