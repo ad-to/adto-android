@@ -3,8 +3,10 @@ package app.adto
 import app.adto.device.StateFile
 import app.adto.internal.IsoTime
 import app.adto.internal.Json
+import app.adto.internal.LinkName
 import app.adto.internal.ServerSettings
 import app.adto.internal.asObject
+import app.adto.internal.linkName
 import app.adto.testing.FakeClock
 import app.adto.testing.Fixtures
 import app.adto.testing.Harness
@@ -251,6 +253,16 @@ class SettingsTests {
         assertEquals("acme", second.result)
         assertEquals("known now", "acme", h.now { settings.accountName(0) })
         assertEquals(1, h.transport.sent.size)
+    }
+
+    @Test
+    fun `a link on the domain that the server names is one of ours`() {
+        h.start()
+        val url = "https://go.acme.app/sale"
+        assertNull(h.onLine { it.linkName(url) })
+        h.now { h.onLine { it.settings }.fetch(0) }
+        assertEquals(LinkName("acme", "sale"), h.onLine { it.linkName(url) })
+        assertEquals(LinkName("demo", "x"), h.onLine { it.linkName("https://demo.adto.app/x") })
     }
 
     @Test
