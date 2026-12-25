@@ -208,7 +208,10 @@ class EventMetadataTest {
     /** A map or list of [size] values, or without an end, that says how many of them were read. */
     private class Counted(private val size: Int = Int.MAX_VALUE, private val value: (Int) -> Any?) {
         var reads = 0
-        private fun values(): Sequence<Any?> = generateSequence(0) { it + 1 }.take(size).map { value(it) }.onEach { reads++ }
+        private fun values(): Sequence<Any?> = generateSequence(0) { it + 1 }.take(size).map { value(it) }.onEach {
+            // Without a limit the test would not end either.
+            check(++reads < 10_000_000) { "read too far" }
+        }
         val list = values().asIterable()
         val map = object : AbstractMap<Any?, Any?>() {
             override val entries: Set<Map.Entry<Any?, Any?>> = object : AbstractSet<Map.Entry<Any?, Any?>>() {
