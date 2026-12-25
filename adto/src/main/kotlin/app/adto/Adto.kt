@@ -1,0 +1,246 @@
+package app.adto
+
+import android.content.Context
+import android.content.Intent
+import app.adto.internal.Sdk
+import app.adto.internal.jsonSafeMetadata
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
+
+/**
+ * AdTo for Android. Every function can be called from any thread, returns at
+ * once or suspends, and works in the order of the calls.
+ */
+public object Adto {
+    /** Tests put their own here. */
+    @Volatile
+    internal var sdk: Sdk = Sdk()
+
+    /** Starts the SDK. Call once in `Application.onCreate`. Returns at once and never throws; problems show in [diagnostics]. */
+    @JvmStatic
+    public fun initialize(context: Context, config: AdtoConfig) {
+        sdk.initialize(context, config)
+    }
+
+    /**
+     * Turns collection on or off and saves the choice. Throws [AdtoError] if an
+     * opt-out could not be saved or finished. Cancelling the caller does not
+     * take the choice back.
+     */
+    @JvmStatic
+    @JvmSynthetic
+    public suspend fun setEnabled(enabled: Boolean) {
+        sdk.ask { core, reply -> core.setEnabled(enabled, reply) }
+    }
+
+    /** Turns collection on or off and saves the choice. Fails if an opt-out could not be saved or finished. */
+    @JvmStatic
+    public fun setEnabled(enabled: Boolean, completion: AdtoCompletion?) {
+        sdk.ask(completion?.asCallback()) { core, reply -> core.setEnabled(enabled, reply) }
+    }
+
+    /** Whether collection is on now. */
+    @JvmStatic
+    @JvmSynthetic
+    public suspend fun isEnabled(): Boolean = sdk.askOr(false) { core, reply -> reply.success(core.enabled) }
+
+    /** Whether collection is on now. */
+    @JvmStatic
+    public fun isEnabled(callback: AdtoCallback<Boolean>) {
+        sdk.askOr(false, callback) { core, reply -> reply.success(core.enabled) }
+    }
+
+    /** Names the signed-in customer. A repeat with the same values sends nothing. */
+    @JvmStatic
+    public fun identify(user: AdtoUser) {
+        sdk.post { it.telemetry.identify(user) }
+    }
+
+    /** Forgets the customer, then sends what is queued. Completes when that send has ended. */
+    @JvmStatic
+    @JvmSynthetic
+    public suspend fun logout() {
+        sdk.askOr(Unit) { core, reply -> core.telemetry.logout(reply) }
+    }
+
+    /** Forgets the customer, then sends what is queued. Completes when that send has ended, and never with an error. */
+    @JvmStatic
+    public fun logout(completion: AdtoCompletion?) {
+        sdk.askOr(Unit, completion?.asCallback()) { core, reply -> core.telemetry.logout(reply) }
+    }
+
+    /**
+     * Records a custom event. [data] may hold strings, numbers, booleans, dates,
+     * enums, lists and maps; anything else is left out. It is copied before
+     * this returns.
+     */
+    @JvmStatic
+    @JvmOverloads
+    public fun trackEvent(name: String, data: Map<String, Any?>? = null) {
+        val copy = jsonSafeMetadata(data)
+        sdk.post { it.telemetry.trackEvent(name, copy) }
+    }
+
+    /** Records a purchase, renewal or refund. */
+    @JvmStatic
+    public fun trackConversion(conversion: AdtoConversion) {
+        sdk.post { it.telemetry.trackConversion(conversion) }
+    }
+
+    /** Records that a screen was shown. [params] may hold strings, numbers and booleans. */
+    @JvmStatic
+    @JvmOverloads
+    public fun trackScreenView(name: String, params: Map<String, Any?>? = null) {
+        val copy = params?.toMap()
+        sdk.post { it.telemetry.trackScreenView(name, copy) }
+    }
+
+    /** Sends queued events now. */
+    @JvmStatic
+    @JvmSynthetic
+    public suspend fun flush() {
+        sdk.askOr(Unit) { core, reply -> core.telemetry.flush(reply) }
+    }
+
+    /** Sends queued events now. Completes when that send has ended, and never with an error. */
+    @JvmStatic
+    public fun flush(completion: AdtoCompletion?) {
+        sdk.askOr(Unit, completion?.asCallback()) { core, reply -> core.telemetry.flush(reply) }
+    }
+
+    /**
+     * Links that open the app. A link that arrived up to 60 seconds before the
+     * first collector goes to that collector only.
+     */
+    @JvmStatic
+    public val linkClicks: Flow<AdtoLinkClick> = flow {
+        val sdk = sdk
+        emitAll(sdk.audience.links.asFlow { listener -> sdk.postIfStarted { it.links.listenerAdded(listener) } })
+    }
+
+    /** Links that open the app, on the main thread. The same as [linkClicks]. */
+    @JvmStatic
+    public fun addLinkClickListener(listener: AdtoListener<AdtoLinkClick>): AdtoCancellable {
+        val sdk = sdk
+        return sdk.audience.links.add(listener) { added -> sdk.postIfStarted { it.links.listenerAdded(added) } }
+    }
+
+    /** Call from `Activity.onNewIntent`. Launch links need no call. */
+    @JvmStatic
+    public fun onNewIntent(intent: Intent?) {
+        sdk.linkEntry?.newIntent(intent ?: return)
+    }
+
+    /** The link that started the app, or null. */
+    @JvmStatic
+    @JvmSynthetic
+    public suspend fun getInitialLink(): AdtoLinkClick? = sdk.askOr(null) { core, reply -> core.links.initialLink(reply) }
+
+    /** The link that started the app, or null. */
+    @JvmStatic
+    public fun getInitialLink(callback: AdtoCallback<AdtoLinkClick?>) {
+        sdk.askOr(null, callback) { core, reply -> core.links.initialLink(reply) }
+    }
+
+    /**
+     * A link the user tapped inside the app: counted as an open, not as a
+     * click. Null if it is not an AdTo link.
+     */
+    @JvmStatic
+    @JvmSynthetic
+    public suspend fun handleUrl(url: String): AdtoLinkClick? =
+        sdk.askOr(null) { core, reply -> core.links.handleUrl(url, reply) }
+
+    /**
+     * A link the user tapped inside the app: counted as an open, not as a
+     * click. Null if it is not an AdTo link.
+     */
+    @JvmStatic
+    public fun handleUrl(url: String, callback: AdtoCallback<AdtoLinkClick?>) {
+        sdk.askOr(null, callback) { core, reply -> core.links.handleUrl(url, reply) }
+    }
+
+    /**
+     * The server's answer about this install, with the deferred link if there
+     * is one. A new collector first gets the current answer.
+     */
+    @JvmStatic
+    public val installs: Flow<AdtoInstall> = flow {
+        val sdk = sdk
+        emitAll(sdk.audience.installs.asFlow { listener -> sdk.postIfStarted { it.installListenerAdded(listener) } })
+    }
+
+    /** The server's answer about this install, on the main thread. The same as [installs]. */
+    @JvmStatic
+    public fun addInstallListener(listener: AdtoListener<AdtoInstall>): AdtoCancellable {
+        val sdk = sdk
+        return sdk.audience.installs.add(listener) { added -> sdk.postIfStarted { it.installListenerAdded(added) } }
+    }
+
+    /** The last answer of [installs] in this process. */
+    @JvmStatic
+    public val currentInstall: AdtoInstall? get() = sdk.audience.currentInstall
+
+    /** The install's attribution, from memory or the server. Null if the server knows no install. */
+    @JvmStatic
+    @JvmSynthetic
+    public suspend fun getAttributionData(): AdtoInstall? = sdk.ask { core, reply -> core.attribution(reply) }
+
+    /** The install's attribution, from memory or the server. Null if the server knows no install. */
+    @JvmStatic
+    public fun getAttributionData(callback: AdtoCallback<AdtoInstall?>) {
+        sdk.ask(callback) { core, reply -> core.attribution(reply) }
+    }
+
+    /** Creates a link. Needs a key that may create links (`links:write`), else it fails with status 403. */
+    @JvmStatic
+    @JvmSynthetic
+    public suspend fun createLink(request: AdtoLinkRequest): AdtoLink =
+        sdk.ask { core, reply -> core.links.createLink(request, reply) }
+
+    /** Creates a link. Needs a key that may create links (`links:write`), else it fails with status 403. */
+    @JvmStatic
+    public fun createLink(request: AdtoLinkRequest, callback: AdtoCallback<AdtoLink>) {
+        sdk.ask(callback) { core, reply -> core.links.createLink(request, reply) }
+    }
+
+    /** The link a customer invites others with: made at the first call, the same one at every later call. */
+    @JvmStatic
+    @JvmSynthetic
+    public suspend fun createReferralLink(customerId: String, campaign: String? = null): AdtoLink =
+        sdk.ask { core, reply -> core.links.createReferralLink(customerId, campaign, reply) }
+
+    /** The link a customer invites others with: made at the first call, the same one at every later call. */
+    @JvmStatic
+    public fun createReferralLink(customerId: String, campaign: String?, callback: AdtoCallback<AdtoLink>) {
+        sdk.ask(callback) { core, reply -> core.links.createReferralLink(customerId, campaign, reply) }
+    }
+
+    /** What AdTo knows about a link. */
+    @JvmStatic
+    @JvmSynthetic
+    public suspend fun resolveLink(username: String, slug: String): AdtoLinkResolution =
+        sdk.ask { core, reply -> core.links.resolveLink(username, slug, reply) }
+
+    /** What AdTo knows about a link. */
+    @JvmStatic
+    public fun resolveLink(username: String, slug: String, callback: AdtoCallback<AdtoLinkResolution>) {
+        sdk.ask(callback) { core, reply -> core.links.resolveLink(username, slug, reply) }
+    }
+
+    /** What is set up wrongly: start errors, key, package, link domains. */
+    @JvmStatic
+    @JvmSynthetic
+    public suspend fun diagnostics(): AdtoDiagnostics {
+        val sdk = sdk
+        return sdk.askOr(sdk.startReport()) { core, reply -> core.diagnostics(reply) }
+    }
+
+    /** What is set up wrongly: start errors, key, package, link domains. */
+    @JvmStatic
+    public fun diagnostics(callback: AdtoCallback<AdtoDiagnostics>) {
+        val sdk = sdk
+        sdk.askOr(sdk.startReport(), callback) { core, reply -> core.diagnostics(reply) }
+    }
+}

@@ -18,6 +18,38 @@ internal data class AppInfo(
     val installInitiator: String? = null,
 )
 
+internal data class Hardware(
+    val model: String? = null,
+    val manufacturer: String? = null,
+    /** Such as `arm64-v8a`. */
+    val cpu: String? = null,
+    val osBuild: String? = null,
+    /** False on an emulator. */
+    val isPhysical: Boolean? = null,
+)
+
+/** The mobile network, as its two numbers. */
+internal data class Carrier(val mcc: String, val mnc: String?)
+
+internal data class MetaReferrer(
+    val referrer: String,
+    val time: Long? = null,
+    /** The ad was tapped, not only seen. */
+    val isClickThrough: Boolean? = null,
+)
+
+internal data class Screen(val widthPx: Int, val heightPx: Int, val density: Float) {
+    /** Android's own line between the two. */
+    val isTablet: Boolean get() = density > 0 && minOf(widthPx, heightPx) / density >= 600
+}
+
+/** Null: Android does not say. */
+internal data class DisplaySettings(
+    val darkMode: Boolean? = null,
+    /** The user turned animations off. */
+    val reduceMotion: Boolean? = null,
+)
+
 internal data class LaunchInfo(
     /** The app or page that opened the activity, as a URI. */
     val referrer: String?,

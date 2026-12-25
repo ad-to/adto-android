@@ -13,3 +13,8 @@ The first version will be 1.0.0-beta.1. Nothing is published yet.
 
 - The Gradle project, the device reads shared with the Flutter and React Native SDKs, and the R8
   rules for the Samsung and Xiaomi referrer libraries.
+- The public API of `Adto`, for Kotlin and Java. It keeps the order of the calls but sends and saves
+  nothing yet.
+- More device reads: hardware, language, screen, display settings, carrier, the app's certificate,
+  Meta's referrer and the verified link domains.
+- The `INTERNET` permission in the library's manifest.

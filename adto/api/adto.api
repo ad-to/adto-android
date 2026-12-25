@@ -1,3 +1,491 @@
+public final class app/adto/Adto {
+	public static final field INSTANCE Lapp/adto/Adto;
+	public static final fun addInstallListener (Lapp/adto/AdtoListener;)Lapp/adto/AdtoCancellable;
+	public static final fun addLinkClickListener (Lapp/adto/AdtoListener;)Lapp/adto/AdtoCancellable;
+	public static final fun createLink (Lapp/adto/AdtoLinkRequest;Lapp/adto/AdtoCallback;)V
+	public static final synthetic fun createLink (Lapp/adto/AdtoLinkRequest;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static final fun createReferralLink (Ljava/lang/String;Ljava/lang/String;Lapp/adto/AdtoCallback;)V
+	public static final synthetic fun createReferralLink (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun createReferralLink$default (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public static final fun diagnostics (Lapp/adto/AdtoCallback;)V
+	public static final synthetic fun diagnostics (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static final fun flush (Lapp/adto/AdtoCompletion;)V
+	public static final synthetic fun flush (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static final fun getAttributionData (Lapp/adto/AdtoCallback;)V
+	public static final synthetic fun getAttributionData (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static final fun getCurrentInstall ()Lapp/adto/AdtoInstall;
+	public static final fun getInitialLink (Lapp/adto/AdtoCallback;)V
+	public static final synthetic fun getInitialLink (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static final fun getInstalls ()Lkotlinx/coroutines/flow/Flow;
+	public static final fun getLinkClicks ()Lkotlinx/coroutines/flow/Flow;
+	public static final fun handleUrl (Ljava/lang/String;Lapp/adto/AdtoCallback;)V
+	public static final synthetic fun handleUrl (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static final fun identify (Lapp/adto/AdtoUser;)V
+	public static final fun initialize (Landroid/content/Context;Lapp/adto/AdtoConfig;)V
+	public static final fun isEnabled (Lapp/adto/AdtoCallback;)V
+	public static final synthetic fun isEnabled (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static final fun logout (Lapp/adto/AdtoCompletion;)V
+	public static final synthetic fun logout (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static final fun onNewIntent (Landroid/content/Intent;)V
+	public static final fun resolveLink (Ljava/lang/String;Ljava/lang/String;Lapp/adto/AdtoCallback;)V
+	public static final synthetic fun resolveLink (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static final fun setEnabled (ZLapp/adto/AdtoCompletion;)V
+	public static final synthetic fun setEnabled (ZLkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static final fun trackConversion (Lapp/adto/AdtoConversion;)V
+	public static final fun trackEvent (Ljava/lang/String;)V
+	public static final fun trackEvent (Ljava/lang/String;Ljava/util/Map;)V
+	public static synthetic fun trackEvent$default (Ljava/lang/String;Ljava/util/Map;ILjava/lang/Object;)V
+	public static final fun trackScreenView (Ljava/lang/String;)V
+	public static final fun trackScreenView (Ljava/lang/String;Ljava/util/Map;)V
+	public static synthetic fun trackScreenView$default (Ljava/lang/String;Ljava/util/Map;ILjava/lang/Object;)V
+}
+
+public final class app/adto/AdtoAdNetwork {
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getStatus ()Ljava/lang/String;
+	public final fun getTouch ()Lapp/adto/AdtoAdNetworkTouch;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class app/adto/AdtoAdNetworkTouch {
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAdGroupId ()Ljava/lang/String;
+	public final fun getAdGroupName ()Ljava/lang/String;
+	public final fun getAdId ()Ljava/lang/String;
+	public final fun getAdName ()Ljava/lang/String;
+	public final fun getCampaignId ()Ljava/lang/String;
+	public final fun getCampaignName ()Ljava/lang/String;
+	public final fun getClaimId ()Ljava/lang/String;
+	public final fun getKind ()Ljava/lang/String;
+	public final fun getNetwork ()Ljava/lang/String;
+	public final fun getPlacement ()Ljava/lang/String;
+	public final fun getPublisher ()Ljava/lang/String;
+	public final fun getTouchedAt ()Ljava/util/Date;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class app/adto/AdtoAppOpen {
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getClickId ()Ljava/lang/String;
+	public final fun getOpenedAt ()Ljava/util/Date;
+	public final fun getSlug ()Ljava/lang/String;
+	public final fun getUsername ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class app/adto/AdtoAppleSearchAds {
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAdGroupId ()Ljava/lang/Long;
+	public final fun getAdId ()Ljava/lang/Long;
+	public final fun getAttribution ()Ljava/lang/Boolean;
+	public final fun getCampaignId ()Ljava/lang/Long;
+	public final fun getClaimType ()Ljava/lang/String;
+	public final fun getClickDate ()Ljava/lang/String;
+	public final fun getConversionType ()Ljava/lang/String;
+	public final fun getCountryOrRegion ()Ljava/lang/String;
+	public final fun getImpressionDate ()Ljava/lang/String;
+	public final fun getKeywordId ()Ljava/lang/Long;
+	public final fun getOrgId ()Ljava/lang/Long;
+	public final fun getResolvedAt ()Ljava/util/Date;
+	public final fun getStatus ()Ljava/lang/String;
+	public final fun getSupplyPlacement ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class app/adto/AdtoCallback {
+	public abstract fun onError (Lapp/adto/AdtoError;)V
+	public abstract fun onSuccess (Ljava/lang/Object;)V
+}
+
+public abstract interface class app/adto/AdtoCancellable {
+	public abstract fun cancel ()V
+}
+
+public final class app/adto/AdtoClickParams {
+	public fun <init> ()V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAdgroup ()Ljava/lang/String;
+	public final fun getCampaign ()Ljava/lang/String;
+	public final fun getCreative ()Ljava/lang/String;
+	public final fun getDeepLink ()Ljava/lang/String;
+	public final fun getLabel ()Ljava/lang/String;
+	public final fun getQuery ()Ljava/util/Map;
+	public final fun getTracker ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class app/adto/AdtoCollection : java/lang/Enum {
+	public static final field DEVICE_TIER Lapp/adto/AdtoCollection;
+	public static final field OEM_REFERRERS Lapp/adto/AdtoCollection;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lapp/adto/AdtoCollection;
+	public static fun values ()[Lapp/adto/AdtoCollection;
+}
+
+public abstract interface class app/adto/AdtoCompletion {
+	public abstract fun onComplete ()V
+	public abstract fun onError (Lapp/adto/AdtoError;)V
+}
+
+public final class app/adto/AdtoConfig {
+	public static final field SHOWN_OF_KEY I
+	public synthetic fun <init> (Lapp/adto/AdtoConfig$Builder;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getApiKey ()Ljava/lang/String;
+	public final fun getBaseUrl ()Ljava/lang/String;
+	public final fun getCollect ()Ljava/util/Set;
+	public final fun getDebugLogging ()Z
+	public final fun getEnabled ()Z
+	public final fun getEnvironment ()Lapp/adto/AdtoEnvironment;
+	public final fun getFbAppId ()Ljava/lang/String;
+	public final fun getInstallReferrerTimeoutMs ()J
+	public final fun getLinkDomains ()Ljava/util/List;
+	public final fun getLinkRootDomain ()Ljava/lang/String;
+	public final fun getPersistDeviceId ()Z
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class app/adto/AdtoConfig$Builder {
+	public fun <init> (Ljava/lang/String;)V
+	public final fun baseUrl (Ljava/lang/String;)Lapp/adto/AdtoConfig$Builder;
+	public final fun build ()Lapp/adto/AdtoConfig;
+	public final fun collect (Ljava/util/Set;)Lapp/adto/AdtoConfig$Builder;
+	public final fun debugLogging (Z)Lapp/adto/AdtoConfig$Builder;
+	public final fun enabled (Z)Lapp/adto/AdtoConfig$Builder;
+	public final fun environment (Lapp/adto/AdtoEnvironment;)Lapp/adto/AdtoConfig$Builder;
+	public final fun fbAppId (Ljava/lang/String;)Lapp/adto/AdtoConfig$Builder;
+	public final fun installReferrerTimeoutMs (J)Lapp/adto/AdtoConfig$Builder;
+	public final fun linkDomains (Ljava/util/List;)Lapp/adto/AdtoConfig$Builder;
+	public final fun linkRootDomain (Ljava/lang/String;)Lapp/adto/AdtoConfig$Builder;
+	public final fun persistDeviceId (Z)Lapp/adto/AdtoConfig$Builder;
+}
+
+public final class app/adto/AdtoConversion {
+	public synthetic fun <init> (Lapp/adto/AdtoConversion$Builder;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getCurrency ()Ljava/lang/String;
+	public final fun getEventName ()Ljava/lang/String;
+	public final fun getMetadata ()Ljava/util/Map;
+	public final fun getOriginalTransactionId ()Ljava/lang/String;
+	public final fun getProductId ()Ljava/lang/String;
+	public final fun getPurchaseType ()Lapp/adto/AdtoPurchaseType;
+	public final fun getQuantity ()Ljava/lang/Integer;
+	public final fun getRevenue ()D
+	public final fun getStore ()Lapp/adto/AdtoStore;
+	public final fun getTransactionId ()Ljava/lang/String;
+	public final fun getTransactionType ()Lapp/adto/AdtoTransactionType;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class app/adto/AdtoConversion$Builder {
+	public fun <init> (D)V
+	public final fun build ()Lapp/adto/AdtoConversion;
+	public final fun currency (Ljava/lang/String;)Lapp/adto/AdtoConversion$Builder;
+	public final fun eventName (Ljava/lang/String;)Lapp/adto/AdtoConversion$Builder;
+	public final fun metadata (Ljava/util/Map;)Lapp/adto/AdtoConversion$Builder;
+	public final fun originalTransactionId (Ljava/lang/String;)Lapp/adto/AdtoConversion$Builder;
+	public final fun productId (Ljava/lang/String;)Lapp/adto/AdtoConversion$Builder;
+	public final fun purchaseType (Lapp/adto/AdtoPurchaseType;)Lapp/adto/AdtoConversion$Builder;
+	public final fun quantity (Ljava/lang/Integer;)Lapp/adto/AdtoConversion$Builder;
+	public final fun store (Lapp/adto/AdtoStore;)Lapp/adto/AdtoConversion$Builder;
+	public final fun transactionId (Ljava/lang/String;)Lapp/adto/AdtoConversion$Builder;
+	public final fun transactionType (Lapp/adto/AdtoTransactionType;)Lapp/adto/AdtoConversion$Builder;
+}
+
+public final class app/adto/AdtoDeferredRoute {
+	public fun <init> ()V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getClickParams ()Lapp/adto/AdtoClickParams;
+	public final fun getClickedAt ()Ljava/util/Date;
+	public final fun getConfidence ()Ljava/lang/String;
+	public final fun getDeepLink ()Ljava/lang/String;
+	public final fun getSlug ()Ljava/lang/String;
+	public final fun getUsername ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class app/adto/AdtoDiagnostics {
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getStartErrors ()Ljava/util/List;
+	public final fun getWarnings ()Ljava/util/List;
+	public fun hashCode ()I
+	public final fun isOk ()Z
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class app/adto/AdtoEnvironment : java/lang/Enum {
+	public static final field LIVE Lapp/adto/AdtoEnvironment;
+	public static final field TEST Lapp/adto/AdtoEnvironment;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lapp/adto/AdtoEnvironment;
+	public static fun values ()[Lapp/adto/AdtoEnvironment;
+}
+
+public final class app/adto/AdtoError : java/lang/Exception {
+	public final fun getCode ()Ljava/lang/String;
+	public final fun getDetails ()Ljava/util/Map;
+	public fun getMessage ()Ljava/lang/String;
+	public final fun getRequestId ()Ljava/lang/String;
+	public final fun getStatusCode ()Ljava/lang/Integer;
+	public final fun getType ()Lapp/adto/AdtoError$Type;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class app/adto/AdtoError$Type : java/lang/Enum {
+	public static final field API Lapp/adto/AdtoError$Type;
+	public static final field CONFIGURATION Lapp/adto/AdtoError$Type;
+	public static final field LINK_RESOLUTION Lapp/adto/AdtoError$Type;
+	public static final field NETWORK Lapp/adto/AdtoError$Type;
+	public static final field UNKNOWN Lapp/adto/AdtoError$Type;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lapp/adto/AdtoError$Type;
+	public static fun values ()[Lapp/adto/AdtoError$Type;
+}
+
+public final class app/adto/AdtoGender : java/lang/Enum {
+	public static final field FEMALE Lapp/adto/AdtoGender;
+	public static final field MALE Lapp/adto/AdtoGender;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lapp/adto/AdtoGender;
+	public static fun values ()[Lapp/adto/AdtoGender;
+}
+
+public final class app/adto/AdtoInstall {
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAppleSearchAds ()Lapp/adto/AdtoAppleSearchAds;
+	public final fun getClaim ()Ljava/lang/String;
+	public final fun getClaimReason ()Ljava/lang/String;
+	public final fun getClickParams ()Lapp/adto/AdtoClickParams;
+	public final fun getClickedAt ()Ljava/util/Date;
+	public final fun getCountedAs ()Ljava/lang/String;
+	public final fun getCustomParameters ()Ljava/util/Map;
+	public final fun getDeepLink ()Ljava/lang/String;
+	public final fun getFraudFlags ()Ljava/util/List;
+	public final fun getInstallId ()Ljava/lang/String;
+	public final fun getInstallState ()Ljava/lang/String;
+	public final fun getLastOpen ()Lapp/adto/AdtoAppOpen;
+	public final fun getLink ()Lapp/adto/AdtoInstallLink;
+	public final fun getMatchConfidence ()Ljava/lang/String;
+	public final fun getMatchSource ()Ljava/lang/String;
+	public final fun getMatched ()Z
+	public final fun getNetwork ()Lapp/adto/AdtoAdNetwork;
+	public final fun getReferrerSource ()Ljava/lang/String;
+	public final fun getReplayed ()Z
+	public final fun getRouting ()Lapp/adto/AdtoDeferredRoute;
+	public final fun getSlug ()Ljava/lang/String;
+	public final fun getType ()Ljava/lang/String;
+	public final fun getUsername ()Ljava/lang/String;
+	public fun hashCode ()I
+	public final fun isReinstall ()Z
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class app/adto/AdtoInstallLink {
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCreatedAt ()Ljava/util/Date;
+	public final fun getMetadata ()Ljava/util/Map;
+	public final fun getReferrerCustomerId ()Ljava/lang/String;
+	public final fun getSlug ()Ljava/lang/String;
+	public final fun getTarget ()Ljava/lang/String;
+	public final fun getUrl ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class app/adto/AdtoLink {
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;JLjava/util/Date;Ljava/util/Date;Ljava/util/Map;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Boolean;Ljava/lang/Boolean;Ljava/lang/Boolean;Ljava/lang/Boolean;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/Date;Ljava/lang/String;Ljava/util/Date;Ljava/lang/String;Ljava/util/Date;Ljava/util/Date;IILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAdgroup ()Ljava/lang/String;
+	public final fun getAndroidDeepLinkPath ()Ljava/lang/String;
+	public final fun getAndroidRedirectUrl ()Ljava/lang/String;
+	public final fun getAppId ()Ljava/lang/String;
+	public final fun getAppendClickId ()Ljava/lang/Boolean;
+	public final fun getArchivedAt ()Ljava/util/Date;
+	public final fun getCampaign ()Ljava/lang/String;
+	public final fun getClickCount ()J
+	public final fun getCreatedAt ()Ljava/util/Date;
+	public final fun getCreatedVia ()Ljava/lang/String;
+	public final fun getCreative ()Ljava/lang/String;
+	public final fun getDeletedAt ()Ljava/util/Date;
+	public final fun getDisabledAt ()Ljava/util/Date;
+	public final fun getDisabledReason ()Ljava/lang/String;
+	public final fun getExpiredUrl ()Ljava/lang/String;
+	public final fun getExpiresAt ()Ljava/util/Date;
+	public final fun getExternalId ()Ljava/lang/String;
+	public final fun getFallbackUrl ()Ljava/lang/String;
+	public final fun getForwardQuery ()Ljava/lang/Boolean;
+	public final fun getId ()Ljava/lang/String;
+	public final fun getIosDeepLinkPath ()Ljava/lang/String;
+	public final fun getIosRedirectUrl ()Ljava/lang/String;
+	public final fun getIosTapToStore ()Ljava/lang/Boolean;
+	public final fun getLabel ()Ljava/lang/String;
+	public final fun getMetadata ()Ljava/util/Map;
+	public final fun getMobileInterstitial ()Ljava/lang/Boolean;
+	public final fun getOgDescription ()Ljava/lang/String;
+	public final fun getOgImageUrl ()Ljava/lang/String;
+	public final fun getOgTitle ()Ljava/lang/String;
+	public final fun getReferrerCustomerId ()Ljava/lang/String;
+	public final fun getSlug ()Ljava/lang/String;
+	public final fun getTarget ()Ljava/lang/String;
+	public final fun getTemplateId ()Ljava/lang/String;
+	public final fun getUpdatedAt ()Ljava/util/Date;
+	public final fun getUrl ()Ljava/lang/String;
+	public final fun getUtmCampaign ()Ljava/lang/String;
+	public final fun getUtmContent ()Ljava/lang/String;
+	public final fun getUtmMedium ()Ljava/lang/String;
+	public final fun getUtmSource ()Ljava/lang/String;
+	public final fun getUtmTerm ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class app/adto/AdtoLinkClick {
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getClickParams ()Lapp/adto/AdtoClickParams;
+	public final fun getError ()Lapp/adto/AdtoError;
+	public final fun getInApp ()Z
+	public final fun getLinkResolution ()Lapp/adto/AdtoLinkResolution;
+	public final fun getLinkType ()Ljava/lang/String;
+	public final fun getOriginalUrl ()Ljava/lang/String;
+	public final fun getReceivedAt ()Ljava/util/Date;
+	public final fun getSlug ()Ljava/lang/String;
+	public final fun getTargetUrl ()Ljava/lang/String;
+	public final fun getUsername ()Ljava/lang/String;
+	public fun hashCode ()I
+	public final fun isResolved ()Z
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class app/adto/AdtoLinkRequest {
+	public synthetic fun <init> (Lapp/adto/AdtoLinkRequest$Builder;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getAdgroup ()Ljava/lang/String;
+	public final fun getAndroidDeepLinkPath ()Ljava/lang/String;
+	public final fun getAndroidRedirectUrl ()Ljava/lang/String;
+	public final fun getAppId ()Ljava/lang/String;
+	public final fun getCampaign ()Ljava/lang/String;
+	public final fun getCreative ()Ljava/lang/String;
+	public final fun getFallbackUrl ()Ljava/lang/String;
+	public final fun getIosDeepLinkPath ()Ljava/lang/String;
+	public final fun getIosRedirectUrl ()Ljava/lang/String;
+	public final fun getLabel ()Ljava/lang/String;
+	public final fun getMetadata ()Ljava/util/Map;
+	public final fun getOgDescription ()Ljava/lang/String;
+	public final fun getOgImageUrl ()Ljava/lang/String;
+	public final fun getOgTitle ()Ljava/lang/String;
+	public final fun getSlug ()Ljava/lang/String;
+	public final fun getTarget ()Ljava/lang/String;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class app/adto/AdtoLinkRequest$Builder {
+	public fun <init> (Ljava/lang/String;)V
+	public final fun adgroup (Ljava/lang/String;)Lapp/adto/AdtoLinkRequest$Builder;
+	public final fun androidDeepLinkPath (Ljava/lang/String;)Lapp/adto/AdtoLinkRequest$Builder;
+	public final fun androidRedirectUrl (Ljava/lang/String;)Lapp/adto/AdtoLinkRequest$Builder;
+	public final fun appId (Ljava/lang/String;)Lapp/adto/AdtoLinkRequest$Builder;
+	public final fun build ()Lapp/adto/AdtoLinkRequest;
+	public final fun campaign (Ljava/lang/String;)Lapp/adto/AdtoLinkRequest$Builder;
+	public final fun creative (Ljava/lang/String;)Lapp/adto/AdtoLinkRequest$Builder;
+	public final fun fallbackUrl (Ljava/lang/String;)Lapp/adto/AdtoLinkRequest$Builder;
+	public final fun iosDeepLinkPath (Ljava/lang/String;)Lapp/adto/AdtoLinkRequest$Builder;
+	public final fun iosRedirectUrl (Ljava/lang/String;)Lapp/adto/AdtoLinkRequest$Builder;
+	public final fun label (Ljava/lang/String;)Lapp/adto/AdtoLinkRequest$Builder;
+	public final fun metadata (Ljava/util/Map;)Lapp/adto/AdtoLinkRequest$Builder;
+	public final fun ogDescription (Ljava/lang/String;)Lapp/adto/AdtoLinkRequest$Builder;
+	public final fun ogImageUrl (Ljava/lang/String;)Lapp/adto/AdtoLinkRequest$Builder;
+	public final fun ogTitle (Ljava/lang/String;)Lapp/adto/AdtoLinkRequest$Builder;
+	public final fun target (Ljava/lang/String;)Lapp/adto/AdtoLinkRequest$Builder;
+}
+
+public final class app/adto/AdtoLinkResolution {
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAndroidDeepLinkPath ()Ljava/lang/String;
+	public final fun getClickCount ()Ljava/lang/Long;
+	public final fun getCreatedAt ()Ljava/util/Date;
+	public final fun getDeepLinkPath ()Ljava/lang/String;
+	public final fun getExpiresAt ()Ljava/util/Date;
+	public final fun getId ()Ljava/lang/String;
+	public final fun getIosDeepLinkPath ()Ljava/lang/String;
+	public final fun getMetadata ()Ljava/util/Map;
+	public final fun getSlug ()Ljava/lang/String;
+	public final fun getTarget ()Ljava/lang/String;
+	public final fun getTtlSeconds ()Ljava/lang/Long;
+	public final fun getType ()Ljava/lang/String;
+	public final fun getUrl ()Ljava/lang/String;
+	public fun hashCode ()I
+	public final fun isPermanent ()Z
+	public final fun isTemporary ()Z
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class app/adto/AdtoListener {
+	public abstract fun onEvent (Ljava/lang/Object;)V
+}
+
+public final class app/adto/AdtoPurchaseType : java/lang/Enum {
+	public static final field ONE_TIME Lapp/adto/AdtoPurchaseType;
+	public static final field SUBSCRIPTION Lapp/adto/AdtoPurchaseType;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lapp/adto/AdtoPurchaseType;
+	public static fun values ()[Lapp/adto/AdtoPurchaseType;
+}
+
+public final class app/adto/AdtoSignInMethod : java/lang/Enum {
+	public static final field APPLE Lapp/adto/AdtoSignInMethod;
+	public static final field EMAIL Lapp/adto/AdtoSignInMethod;
+	public static final field FACEBOOK Lapp/adto/AdtoSignInMethod;
+	public static final field GITHUB Lapp/adto/AdtoSignInMethod;
+	public static final field GOOGLE Lapp/adto/AdtoSignInMethod;
+	public static final field GUEST Lapp/adto/AdtoSignInMethod;
+	public static final field OTHER Lapp/adto/AdtoSignInMethod;
+	public static final field PHONE Lapp/adto/AdtoSignInMethod;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lapp/adto/AdtoSignInMethod;
+	public static fun values ()[Lapp/adto/AdtoSignInMethod;
+}
+
+public final class app/adto/AdtoStore : java/lang/Enum {
+	public static final field APP_STORE Lapp/adto/AdtoStore;
+	public static final field PLAY Lapp/adto/AdtoStore;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lapp/adto/AdtoStore;
+	public static fun values ()[Lapp/adto/AdtoStore;
+}
+
+public final class app/adto/AdtoTransactionType : java/lang/Enum {
+	public static final field CANCEL Lapp/adto/AdtoTransactionType;
+	public static final field PURCHASE Lapp/adto/AdtoTransactionType;
+	public static final field REFUND Lapp/adto/AdtoTransactionType;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lapp/adto/AdtoTransactionType;
+	public static fun values ()[Lapp/adto/AdtoTransactionType;
+}
+
+public final class app/adto/AdtoUser {
+	public synthetic fun <init> (Lapp/adto/AdtoUser$Builder;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getCustomerId ()Ljava/lang/String;
+	public final fun getEmail ()Ljava/lang/String;
+	public final fun getGender ()Lapp/adto/AdtoGender;
+	public final fun getName ()Ljava/lang/String;
+	public final fun getPhone ()Ljava/lang/String;
+	public final fun getSignInMethod ()Lapp/adto/AdtoSignInMethod;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class app/adto/AdtoUser$Builder {
+	public fun <init> (Ljava/lang/String;)V
+	public final fun build ()Lapp/adto/AdtoUser;
+	public final fun email (Ljava/lang/String;)Lapp/adto/AdtoUser$Builder;
+	public final fun gender (Lapp/adto/AdtoGender;)Lapp/adto/AdtoUser$Builder;
+	public final fun name (Ljava/lang/String;)Lapp/adto/AdtoUser$Builder;
+	public final fun phone (Ljava/lang/String;)Lapp/adto/AdtoUser$Builder;
+	public final fun signInMethod (Lapp/adto/AdtoSignInMethod;)Lapp/adto/AdtoUser$Builder;
+}
+
 public final class app/adto/core/AdtoDevice {
 	public static final field DEFAULT_REFERRER_TIMEOUT_MS J
 	public static final field INSTANCE Lapp/adto/core/AdtoDevice;

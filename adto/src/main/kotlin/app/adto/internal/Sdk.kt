@@ -1,0 +1,141 @@
+package app.adto.internal
+
+import android.content.Context
+import app.adto.AdtoCallback
+import app.adto.AdtoConfig
+import app.adto.AdtoDiagnostics
+import app.adto.AdtoError
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.Executor
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.Dispatchers
+
+/**
+ * The SDK in one process of the app: whether it has started, and how a call of
+ * the app gets to the line and its answer back. `Adto` is its public face.
+ */
+internal class Sdk(
+    private val main: Executor = MainThread,
+    /** For what is printed before there is a config. */
+    private val log: Logger = AndroidLogger(debugLogging = false),
+    private val makeParts: (Context, AdtoConfig) -> Parts = ::androidParts,
+) {
+    private class Running(val line: Line, val parts: Parts, val linkEntry: LinkEntrySlot)
+
+    val audience = Audience(main) { running?.parts?.jobDispatcher ?: Dispatchers.IO }
+    val startErrors = StartErrors(log)
+
+    private val started = AtomicBoolean()
+    private val warnedTooEarly = AtomicBoolean()
+
+    @Volatile
+    private var running: Running? = null
+
+    /** Never throws: this runs in the app's own start. */
+    fun initialize(context: Context, config: AdtoConfig) {
+        try {
+            if (config.apiKey.isBlank()) {
+                startErrors.add("The API key is empty. AdTo did not start.")
+                return
+            }
+            if (!started.compareAndSet(false, true)) {
+                startErrors.add("Adto.initialize was called again. Only the first call counts.")
+                return
+            }
+            val parts = makeParts(context.applicationContext ?: context, config)
+            if (!parts.device.isMainProcess()) {
+                startErrors.add("AdTo runs in the app's main process only, and this is another one. AdTo did not start.")
+                return
+            }
+            val line = DispatcherLine(parts.lineDispatcher, parts.log) {
+                Core(it, config, parts, audience, startErrors)
+            }
+            running = Running(line, parts, parts.wiring.linkEntry(line, parts))
+        } catch (e: Throwable) {
+            started.set(false)
+            startErrors.add("AdTo did not start: $e")
+        }
+    }
+
+    /** All there is to report before the start. */
+    fun startReport() = AdtoDiagnostics(startErrors.list, warnings = emptyList())
+
+    private val isStarted: Boolean get() = running != null
+
+    val linkEntry: LinkEntrySlot? get() = running?.linkEntry ?: tooEarly()
+
+    /** A call without an answer. Dropped, with one warning, when the SDK has not started. */
+    fun post(command: (Core) -> Unit) {
+        val running = running ?: tooEarly() ?: return
+        running.line.post(command = command)
+    }
+
+    /** Like [post], for what is no mistake before the start. */
+    fun postIfStarted(command: (Core) -> Unit) {
+        running?.line?.post(command = command)
+    }
+
+    /**
+     * A call with an answer. The command is posted first and stands on its own:
+     * a caller that is cancelled stops waiting, and takes nothing back.
+     */
+    suspend fun <T> ask(command: (Core, Reply<T>) -> Unit): T {
+        val running = running ?: throw notStarted()
+        val reply = WaitingReply<T>(running.parts.jobDispatcher)
+        running.line.ask(reply, command)
+        return reply.await()
+    }
+
+    fun <T> ask(callback: AdtoCallback<T>?, command: (Core, Reply<T>) -> Unit) {
+        val reply = CallbackReply(main, callback)
+        val running = running ?: return reply.failure(notStarted())
+        running.line.ask(reply, command)
+    }
+
+    /** For a call that never fails: [otherwise] when the SDK has not started, or something broke. */
+    suspend fun <T> askOr(otherwise: T, command: (Core, Reply<T>) -> Unit): T {
+        if (!isStarted) return otherwise
+        return try {
+            ask(command)
+        } catch (_: AdtoError) {
+            otherwise
+        }
+    }
+
+    fun <T> askOr(otherwise: T, callback: AdtoCallback<T>?, command: (Core, Reply<T>) -> Unit) {
+        val forgiving = object : AdtoCallback<T> {
+            override fun onSuccess(value: T) {
+                callback?.onSuccess(value)
+            }
+
+            override fun onError(error: AdtoError) {
+                callback?.onSuccess(otherwise)
+            }
+        }
+        ask(forgiving, command)
+    }
+
+    /** A command that throws or cannot run has to answer too, or its caller waits forever. */
+    private fun <T> Line.ask(reply: Reply<T>, command: (Core, Reply<T>) -> Unit) =
+        post(failed = { reply.failure(it.asAdtoError()) }) { core -> command(core, reply) }
+
+    private fun tooEarly(): Nothing? {
+        if (warnedTooEarly.compareAndSet(false, true)) {
+            log.warn("Adto was called before Adto.initialize, or AdTo did not start. The call is ignored.")
+        }
+        return null
+    }
+
+    private fun notStarted() = AdtoError(AdtoError.Type.CONFIGURATION, "Adto is not initialized")
+}
+
+/** What went wrong at the start: printed once each, and listed by `diagnostics()`. From any thread. */
+internal class StartErrors(private val log: Logger) {
+    private val texts = CopyOnWriteArrayList<String>()
+
+    val list: List<String> get() = texts.toList()
+
+    fun add(text: String) {
+        if (texts.addIfAbsent(text)) log.warn(text)
+    }
+}
