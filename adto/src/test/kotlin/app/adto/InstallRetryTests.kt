@@ -205,13 +205,27 @@ class InstallRetryTests {
 
     @Test
     fun `the login page of a Wi-Fi network is a lost connection`() {
-        h.transport.answer = { if (it.path == INSTALLS) Answer(200, "<html>Welcome</html>", fromServer = false) else null }
-        h.open()
-        h.advance(1000)
-        assertEquals("connection", h.savedInstall!!["last_error"])
-        h.transport.answer = null
-        h.advance(30_000)
-        assertEquals("tracked", h.savedInstall!!["status"])
+        for ((requests, page) in listOf(
+            2 to Answer(200, "<html>Welcome</html>", fromServer = false),
+            2 to Answer(200, verdict, fromServer = false),
+            1 to Answer(403, "<html>Sign in</html>", fromServer = false),
+            1 to Answer(302, "", mapOf("location" to "https://login.example.com"), fromServer = false),
+            1 to Answer(307, "", mapOf("location" to "https://login.example.com")),
+        )) {
+            val at = "${page.status} ${page.body.take(5)}"
+            val h = installHarness()
+            h.transport.answer = { if (it.path == INSTALLS) page else null }
+            h.open()
+            h.advance(1000)
+            assertEquals(at, requests, h.installs.size)
+            assertEquals(at, "failed", h.savedInstall!!["status"])
+            assertEquals(at, "connection", h.savedInstall!!["last_error"])
+            assertNull(at, Adto.currentInstall)
+            h.transport.answer = null
+            h.advance(30_000)
+            assertEquals(at, "tracked", h.savedInstall!!["status"])
+            assertEquals(at, "connection", h.installs.last()["previous_error"])
+        }
     }
 
     @Test

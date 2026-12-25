@@ -30,8 +30,9 @@ internal fun installFailure(e: Throwable): String {
         }
     }
     return when (e.type) {
-        AdtoError.Type.API -> httpFailure("${e.statusCode}", e.code)
-        // Something in between answered, such as the login page of a Wi-Fi network.
+        // AdTo names the request in every answer and never sends the SDK elsewhere, so that came from something in between.
+        AdtoError.Type.API -> if (e.requestId == null || e.statusCode in 300..399) "connection" else httpFailure("${e.statusCode}", e.code)
+        // So did this one.
         AdtoError.Type.NETWORK -> "connection"
         else -> OTHER_FAILURE
     }

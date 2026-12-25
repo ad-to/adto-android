@@ -131,14 +131,16 @@ internal class InstallRegistrar(private val core: Core) : InstallSlot {
             timeoutMs = REQUEST_TIMEOUT_MS,
             body = { installBody(state, reads, clock.wallMs(), clock.utcOffsetMin()) },
         )
+        // Only the server itself can say that it has the install.
+        suspend fun post() = core.api.report(request, generation)?.also { if (!it.isFromAdto) throw notFromAdto(request) }
         try {
-            return core.api.report(request, generation)
+            return post()
         } catch (e: AdtoError) {
             val asked = e.retryAfterMs
             if (installRetryDecision(e.statusCode) != RetryDecision.RETRY_NOW || asked != null && asked > LONGEST_PAUSE_MS) throw e
             core.untilOptOut(generation) { delay(asked ?: backoffDelayMs(attempt = 1)) }
         }
-        return core.api.report(request, generation)
+        return post()
     }
 
     /** All that follows a try, in one step. */

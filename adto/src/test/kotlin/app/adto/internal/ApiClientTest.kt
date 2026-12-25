@@ -133,6 +133,14 @@ class ApiClientTest {
     }
 
     @Test
+    fun `an answer says whether it is from AdTo`() {
+        for (fromServer in listOf(true, false)) {
+            h.transport.answer = { Answer(200, """{"id":"1"}""", fromServer = fromServer) }
+            assertEquals(fromServer, h.now { api.ask(post) }.isFromAdto)
+        }
+    }
+
+    @Test
     fun `the time limit ends the call`() {
         h.transport.hold(post.path)
         val call = h.call { api.ask(ApiRequest("POST", post.path, "Failed to create link", timeoutMs = 4000)) }
