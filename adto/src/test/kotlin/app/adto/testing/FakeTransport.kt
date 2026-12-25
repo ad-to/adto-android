@@ -14,6 +14,7 @@ import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
@@ -35,8 +36,15 @@ internal class FakeTransport(private val clock: Clock) : HttpTransport {
         override fun toString() = "$method $path"
     }
 
-    /** One that is not [fromServer] comes from something in between, and names no request. */
-    class Answer(val status: Int, val body: String, val headers: Map<String, String> = emptyMap(), val fromServer: Boolean = true)
+    /** One that is not [fromServer] comes from something in between, and names no request. With a [failure] there is no answer. */
+    class Answer(
+        val status: Int,
+        val body: String,
+        val headers: Map<String, String> = emptyMap(),
+        val fromServer: Boolean = true,
+        val delayMs: Long = 0,
+        val failure: TransportFailure? = null,
+    )
 
     /** Holds a request until [release]. */
     class Hold {
@@ -126,11 +134,13 @@ internal class FakeTransport(private val clock: Clock) : HttpTransport {
 
     private class Result(val response: HttpResponse?)
 
-    private fun response(sent: Sent, number: Int): HttpResponse {
+    private suspend fun response(sent: Sent, number: Int): HttpResponse {
         val asked = answer?.invoke(sent)
         val failure = failures.lastOrNull { matches(it.first, sent.path) }?.second
         if (asked == null && failure != null) throw TransportException(failure)
         val answer = asked ?: answers.lastOrNull { matches(it.first, sent.path) }?.second ?: Answer(200, """{"ok":true}""")
+        delay(answer.delayMs)
+        answer.failure?.let { throw TransportException(it) }
         val own = buildMap {
             put("content-type", "application/json")
             if (answer.fromServer) put("x-request-id", "r-$number")

@@ -182,7 +182,7 @@ public class JavaApiTest {
 
         assertEquals(
                 Arrays.asList(
-                        "install off", "links off", "telemetry off",
+                        "install off", "claims off", "links off", "telemetry off",
                         "identify 4711", "event opened null", "event opened {count=3}", "screen home null", "screen item {id=42}",
                         "conversion 9.99", "flush", "flush", "logout", "logout", "arrive SYSTEM https://demo.adto.app/x",
                         "initialLink", "handleUrl https://demo.adto.app/spring", "attribution",

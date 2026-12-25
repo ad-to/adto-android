@@ -1,17 +1,23 @@
 package app.adto.testing
 
 import app.adto.Adto
+import app.adto.AdtoCompletion
 import app.adto.AdtoConfig
+import app.adto.AdtoError
 import app.adto.internal.Core
 import app.adto.internal.Parts
 import app.adto.internal.Sdk
+import app.adto.internal.Storage
 import app.adto.internal.Wiring
 import java.util.concurrent.Executor
+import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.Runnable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestCoroutineScheduler
@@ -35,6 +41,9 @@ internal class Harness(var wiring: Wiring = Wiring()) {
     val clock = FakeClock(scheduler)
     val transport = FakeTransport(clock)
     val storage = FakeStorage()
+
+    /** In place of [storage], for a test of a real folder. From the next start on. */
+    var disk: Storage? = null
     val device = FakeDevice()
     val log = FakeLogger()
     val starts = FakeAppStarts(this)
@@ -50,15 +59,26 @@ internal class Harness(var wiring: Wiring = Wiring()) {
 
     private var lastConfig: AdtoConfig = config().build()
 
+    /** What work of a process waits for, a timer or an answer, never comes back to its line once it has ended. */
+    private class Process(private val line: CoroutineDispatcher) : CoroutineDispatcher() {
+        var ended = false
+
+        override fun dispatch(context: CoroutineContext, block: Runnable) =
+            line.dispatch(context) { if (!ended) block.run() }
+    }
+
+    private lateinit var process: Process
+
     /** An SDK that has not started, behind `Adto` from now on. */
-    private fun newSdk() = Sdk(main, log) { _, config ->
+    private fun newSdk() = Sdk(main, log, whenMainIdle = { main.execute(it) }) { _, config ->
+        process = Process(StandardTestDispatcher(scheduler, "line"))
         Parts(
             device = device,
             clock = clock,
             log = log,
-            storage = storage,
+            storage = disk ?: storage,
             transport = transport,
-            lineDispatcher = StandardTestDispatcher(scheduler, "line"),
+            lineDispatcher = process,
             jobDispatcher = StandardTestDispatcher(scheduler, "jobs"),
             wiring = wiring,
         ).also { lastConfig = config }
@@ -66,13 +86,19 @@ internal class Harness(var wiring: Wiring = Wiring()) {
 
     fun start(config: AdtoConfig = lastConfig) = Adto.initialize(RuntimeEnvironment.getApplication(), config)
 
-    /** The app's process ended and a new one started, on the same files. */
+    /** The app's process ended and a new one started, on the same files. Nobody has opened the app in it. */
     fun relaunch(config: AdtoConfig = lastConfig) {
+        end()
+        start(config)
+    }
+
+    /** The app's process ended. Another one can [start], on the same files. */
+    fun end() {
+        if (::process.isInitialized) process.ended = true
         storage.relaunch()
         starts.relaunch()
         transport.sent.clear()
         sdk = newSdk()
-        start(config)
     }
 
     /** Something the test asks [Core] on the line, after everything posted so far. */
@@ -99,6 +125,29 @@ internal class Harness(var wiring: Wiring = Wiring()) {
 
     /** A call in a coroutine of the app. It begins in the next [settle]. */
     fun <T> call(block: suspend () -> T): Call<T> = Call(app, block)
+
+    /** What the app is told about a call with a completion. */
+    class Answer : AdtoCompletion {
+        var isDone = false
+            private set
+        var error: AdtoError? = null
+            private set
+
+        override fun onComplete() {
+            isDone = true
+        }
+
+        override fun onError(error: AdtoError) {
+            isDone = true
+            this.error = error
+        }
+    }
+
+    /** The app's answer about collection. Unlike [call], in line at once: before whatever the test does next. */
+    fun setEnabled(enabled: Boolean) = Answer().also { Adto.setEnabled(enabled, it) }
+
+    /** In line at once, as [setEnabled]. */
+    fun flush() = Answer().also { Adto.flush(it) }
 
     /** The result of [block], which must need no time to pass. */
     fun <T> now(block: suspend () -> T): T = call(block).also { settle() }.result

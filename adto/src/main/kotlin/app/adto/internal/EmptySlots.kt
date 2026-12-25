@@ -35,6 +35,7 @@ internal open class NoClaims : ClaimsSlot {
     override suspend fun referrers(timeoutMs: Long) = ReferrerAnswer(ReferrerStatus.NOT_AVAILABLE.wireName)
     override fun afterRegistered(outcome: RegisteredInstall, generation: Int) = Unit
     override fun lateClaimAtStart(generation: Int) = Unit
+    override fun collectionOff() = Unit
 }
 
 internal open class NoLinks : LinkSlot {

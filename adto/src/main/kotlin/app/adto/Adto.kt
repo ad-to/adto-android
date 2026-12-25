@@ -116,14 +116,14 @@ public object Adto {
     @JvmStatic
     public val linkClicks: Flow<AdtoLinkClick> = flow {
         val sdk = sdk
-        emitAll(sdk.audience.links.asFlow { listener -> sdk.postIfStarted { it.links.listenerAdded(listener) } })
+        emitAll(sdk.audience.links.asFlow { listener -> sdk.postIfStarted { it.linkListenerAdded(listener) } })
     }
 
     /** Links that open the app, on the main thread. The same as [linkClicks]. */
     @JvmStatic
     public fun addLinkClickListener(listener: AdtoListener<AdtoLinkClick>): AdtoCancellable {
         val sdk = sdk
-        return sdk.audience.links.add(listener) { added -> sdk.postIfStarted { it.links.listenerAdded(added) } }
+        return sdk.audience.links.add(listener) { added -> sdk.postIfStarted { it.linkListenerAdded(added) } }
     }
 
     /** Call from `Activity.onNewIntent`. Launch links need no call. */

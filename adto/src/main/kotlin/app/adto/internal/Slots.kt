@@ -43,6 +43,7 @@ internal interface InstallSlot {
     /** Starts a try to register the install, and the daily ping. */
     fun collectionOn(cause: Cause)
 
+    /** Can come more than once, and without a [collectionOn] before it: an opt-out that failed is done again at each return. */
     fun collectionOff()
 
     /** The app came back to the screen. */
@@ -51,7 +52,7 @@ internal interface InstallSlot {
     /**
      * Registers again when the last try failed and a retry is due. [force]: the
      * connection may be back (an event batch went through), so do not wait for
-     * the retry's time.
+     * the retry's time. Does nothing while a try runs.
      */
     fun retry(force: Boolean)
 
@@ -61,7 +62,7 @@ internal interface InstallSlot {
     /** Whether an earlier process registered this install. */
     suspend fun registeredBefore(): Boolean
 
-    /** Returns once the install try that an event batch waits for has ended, or took too long. */
+    /** Returns once the install try that an event batch waits for has ended. The batch waits 45 seconds at most. */
     suspend fun awaitBeforeEvents(generation: Int)
 }
 
@@ -89,6 +90,8 @@ internal interface ClaimsSlot {
 
     /** At the first screen of a process that did not register the install itself. */
     fun lateClaimAtStart(generation: Int)
+
+    fun collectionOff()
 }
 
 internal enum class LinkSource {
@@ -107,7 +110,10 @@ internal interface LinkSlot {
     /** The first activity had no link: `getInitialLink` can answer. */
     fun noLaunchLink()
 
-    /** From now on links are handled as they come. Called also when collection is off. */
+    /**
+     * From now on links are handled as they come. Called also when collection is
+     * off. It can come before the launch link, and before or after [collectionOn].
+     */
     fun linksReady()
 
     fun collectionOn(cause: Cause)

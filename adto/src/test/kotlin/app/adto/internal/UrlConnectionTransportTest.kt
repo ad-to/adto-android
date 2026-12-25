@@ -393,7 +393,7 @@ class UrlConnectionTransportTest {
             override fun post(failed: (Throwable) -> Unit, command: (Core) -> Unit) = command(core)
             override suspend fun <T> run(block: (Core) -> T) = block(core)
         }
-        val client = ApiClient(line, core.config, transport, AndroidClock)
+        val client = ApiClient(line, core.config, transport, AndroidClock, SDK_IDENTITY)
         val answer = runBlocking { client.ask(ApiRequest("POST", "/api/v1/links", "Failed", body = { mapOf("slug" to "x") })) }
         assertEquals(200, answer.status)
         assertEquals(2, server.received.size)

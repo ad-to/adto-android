@@ -2,6 +2,7 @@ package app.adto.device
 
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.app.ActivityManager
 import android.app.Application
 import android.content.Context
 import android.content.pm.PackageManager
@@ -55,6 +56,16 @@ internal class AndroidDevice(
         val process = orNull { processName() } ?: return true
         return process == orNull { context.applicationInfo.processName }
     }
+
+    // Android's own code (OomAdjuster and ProcessList, version 14) makes a process as important as an app on the
+    // screen that uses its service or provider, and then gives that as the reason. The app with the screen itself has
+    // no reason. A normal start is important already before its first activity. Read there, not tried on a phone.
+    override fun isOnScreen(): Boolean = orNull {
+        val process = ActivityManager.RunningAppProcessInfo()
+        ActivityManager.getMyMemoryState(process)
+        process.importance == ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND &&
+            process.importanceReasonCode == ActivityManager.RunningAppProcessInfo.REASON_UNKNOWN
+    } ?: false
 
     override fun language(): String? = orNull { languageCode(resources.configuration.locales[0]) }
 

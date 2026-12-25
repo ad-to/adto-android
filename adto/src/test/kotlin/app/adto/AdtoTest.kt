@@ -138,7 +138,7 @@ class AdtoTest {
         h.settle()
         assertTrue("${call.error}", call.error is CancellationException)
         assertFalse(h.now { Adto.isEnabled() })
-        assertEquals(listOf("install off", "links off", "telemetry off"), slots.calls)
+        assertEquals(listOf("install off", "claims off", "links off", "telemetry off"), slots.calls)
     }
 
     @Test
@@ -185,7 +185,7 @@ class AdtoTest {
         Adto.setEnabled(false, null)
         Adto.setEnabled(true, null)
         h.settle()
-        assertEquals(listOf("install off", "links off", "telemetry off", "install on YES", "links on YES"), slots.calls)
+        assertEquals(listOf("install off", "claims off", "links off", "telemetry off", "install on YES", "links on YES"), slots.calls)
     }
 
     @Test
@@ -272,9 +272,19 @@ class AdtoTest {
         Adto.addLinkClickListener { }
         val collector = h.call { Adto.linkClicks.first() }
         h.settle()
-        assertEquals("the first one was there before the start", listOf("listenerAdded", "listenerAdded"), slots.calls)
+        assertEquals("also of the one from before the start", List(3) { "listenerAdded" }, slots.calls)
         onLine { it.linkListeners.tell(slots.click) }
         assertEquals(slots.click, collector.result)
+    }
+
+    @Test
+    fun `a listener that is added while the SDK starts is announced once`() {
+        // Another thread can add it between two steps of the start: then the start finds it, and it speaks for itself too.
+        Adto.addLinkClickListener { }
+        h.start()
+        val listener = h.sdk.audience.links.now.single()
+        onLine { it.linkListenerAdded(listener) }
+        assertEquals(listOf("listenerAdded"), slots.calls)
     }
 
     // --- answers ---

@@ -1,22 +1,30 @@
+<p align="center">
+  <a href="https://adto.app"><img src=".github/adto-readme.png" alt="AdTo: Android SDK" width="800"></a>
+</p>
+
 # AdTo for Android
 
 The native Android SDK for [AdTo](https://adto.app), written in Kotlin.
 
 **Not ready to use.** Nothing is published. The public API is there and can be called, but the SDK
-sends nothing yet. If your app is written in Flutter or React Native, use
-[flutter_adto](https://github.com/ad-to/flutter_adto) or
+registers no install and reports no link or new event yet. If your app is written in Flutter or React
+Native, use [flutter_adto](https://github.com/ad-to/flutter_adto) or
 [react-native-adto](https://github.com/ad-to/react-native-adto).
 
 ## What works now
 
 - The public API, `app.adto.Adto`, from Kotlin and from Java: every call can be made from any thread
   and is handled in order. In Java, a call that gives nothing back takes an `AdtoCompletion`, and the
-  others take an `AdtoCallback`. `Adto.diagnostics()` says why the SDK did not start. Links, installs and
-  events do nothing yet: the calls answer with nothing, or fail with "This version cannot do that
-  yet". The choice of `setEnabled` is not saved yet.
-- What a request needs, inside the library: signing, one more try when the phone's clock is wrong,
-  errors that name no ids, the app's settings and their cache, reading AdTo links, and the files on
-  the phone. It is tested against a local server; nothing calls it in an app yet.
+  others take an `AdtoCallback`. `Adto.diagnostics()` says why the SDK did not start. Links, installs,
+  customers and new events do nothing yet: the calls answer with nothing, or fail with "This version
+  cannot do that yet".
+- The choice about collection. `setEnabled` saves it, in the same file as the Flutter SDK, and it holds
+  at every later launch. `setEnabled(false)` stops what runs, deletes the stored events and
+  forgets the customer.
+- The app's settings are read from the server at the first screen and kept on the phone. Events that the
+  Flutter SDK stored and did not send are sent.
+- What a request needs, inside the library: signing, one more try when the phone's clock is wrong, and
+  errors that name no ids. It is tested against a local server.
 - Reading the phone, inside the library: the app's version, install times and certificate, the
   device id and hardware, language, screen and display settings, how the app was opened, the
   connection type, the carrier, the clipboard, Meta's referrer, and the install referrers of Google

@@ -40,6 +40,8 @@ folder, or its path in `FLUTTER_ADTO_REPO`.
 | `adto/src/main/kotlin/app/adto/internal` | The SDK itself |
 | `adto/src/test/kotlin/app/adto/testing` | `Harness`: the whole SDK on fakes, and on time that only the test moves |
 | `adto/src/test/resources/fixtures` | Server answers and link cases, the same in every AdTo SDK. Copies too |
+| `adto/src/test/resources/fixtures/behaviour` | What every AdTo SDK must do, as cases. A copy; its README says of what, and `BehaviourCasesTest` lists the cases that wait for a part that is not built |
+| `adto/src/test/resources/fixtures/flutter-state` | State folders written by the Flutter SDK's own code, which this SDK has to read. Its README says how they were made |
 | `r8-check` | The smallest app with R8 on, for the check above. Not a sample |
 
 ## How the SDK works inside
@@ -49,12 +51,28 @@ folder, or its path in `FLUTTER_ADTO_REPO`.
   function.
 - **Jobs beside the line** do what waits: requests, reads of the phone, timers. They hold no state
   and come back with `line.run { core -> … }`.
-- **Opt-out.** Every request of the SDK's own needs a `SendPermit`, taken in the same step that builds
-  the request. `setEnabled(false)` revokes them all, so nothing is sent after it has returned.
+- **The saved choice** (`SdkStateStore`) is read when `Core` is made, before any call. A file that
+  cannot be read is not "nothing saved": collection is off, and the file is left alone. It is read again
+  when the app comes to the screen. An opt-out that could not finish is done again then too.
+- **The app's screens** (`AppStarts`). A process can run without a screen, for a push message or a job.
+  Then nobody opened the app, and only the stored events of a registered install are sent. What Android
+  says about activities from before the start is read from its source and not tried on a phone.
+- **When the work runs.** `Core.enabled` is the choice. `Core.collecting` is later: the first screen was
+  shown and the settings were waited for. A slot sends from `collectionOn` on. What comes earlier waits
+  in the slot. All of it starts in one place, `Core.collectWithSettings`.
+- **Opt-out** (`Consent`). Every request of the SDK's own needs a `SendPermit`, taken in the same step
+  that builds the request. `setEnabled(false)` revokes them all, so nothing is sent after it has
+  returned. It never cancels a job: put a sleep or a read of the phone into `core.untilOptOut`, which
+  answers null when an opt-out ended it, and save how the job ended with `core.save`.
+- **The event queue** (`EventQueue`) keeps each event as one line of text and changes no line it did not
+  write. `EventSender` sends a batch. A file that cannot be read is left alone, and read again when the app
+  comes to the screen.
 - **Slots** (`Slots.kt`) are the parts that `Core` calls without knowing their code. `Wiring` says
   which code fills each one.
 - **Seams** (`Seams.kt` and `Device`) are the way to the network, the clock, the disk and the phone. No
   test uses the real ones, except the tests of those.
+- **Tests** run the whole SDK through `Harness`. `WorkingSlots` stands in for the parts that a test is
+  not about.
 
 ## Rules
 

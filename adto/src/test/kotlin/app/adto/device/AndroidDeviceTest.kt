@@ -1,6 +1,13 @@
 package app.adto.device
 
 import android.app.Activity
+import android.app.ActivityManager
+import android.app.ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND
+import android.app.ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND_SERVICE
+import android.app.ActivityManager.RunningAppProcessInfo.IMPORTANCE_VISIBLE
+import android.app.ActivityManager.RunningAppProcessInfo.REASON_PROVIDER_IN_USE
+import android.app.ActivityManager.RunningAppProcessInfo.REASON_SERVICE_IN_USE
+import android.app.ActivityManager.RunningAppProcessInfo.REASON_UNKNOWN
 import android.app.Application
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -19,10 +26,12 @@ import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.Build
+import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
 import android.telephony.TelephonyManager
 import app.adto.core.AdtoDevice
+import app.adto.internal.whenMainIsIdle
 import java.io.File
 import java.util.Locale
 import java.util.concurrent.CompletableFuture
@@ -46,6 +55,8 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.Implementation
+import org.robolectric.annotation.Implements
 import org.robolectric.shadows.ShadowApplication
 import org.robolectric.shadows.ShadowNetworkCapabilities
 import org.robolectric.util.ReflectionHelpers
@@ -507,5 +518,50 @@ class AndroidDeviceTest {
         var thread: Thread? = null
         AndroidDevice(context { thread = Thread.currentThread() }).deviceId()
         assertTrue(thread!!.isDaemon)
+    }
+
+    @Test
+    fun `what waits for a quiet main thread comes after all that waits there already`() {
+        val steps = mutableListOf<String>()
+        val looper = Looper.getMainLooper()
+        Thread { whenMainIsIdle { steps += "quiet" } }.run { start(); join() }
+        Handler(looper).post { steps += "first" }
+        Handler(looper).post { steps += "second" }
+        shadowOf(looper).idle()
+        assertEquals(listOf("first", "second", "quiet"), steps)
+        shadowOf(looper).idle()
+        assertEquals("once", 3, steps.size)
+    }
+
+    /** Robolectric does not know why a process is important. */
+    @Implements(ActivityManager::class)
+    class ShadowImportance {
+        companion object {
+            var importance = 0
+            var reason = 0
+
+            @Suppress("unused")
+            @JvmStatic
+            @Implementation
+            fun getMyMemoryState(process: ActivityManager.RunningAppProcessInfo) {
+                process.importance = importance
+                process.importanceReasonCode = reason
+            }
+        }
+    }
+
+    @Test
+    @Config(shadows = [ShadowImportance::class])
+    fun `the app is on the screen when Android says so, and not for another app that uses it`() {
+        fun isOnScreen(importance: Int, reason: Int): Boolean {
+            ShadowImportance.importance = importance
+            ShadowImportance.reason = reason
+            return device.isOnScreen()
+        }
+        assertTrue(isOnScreen(IMPORTANCE_FOREGROUND, REASON_UNKNOWN))
+        assertFalse("its service", isOnScreen(IMPORTANCE_FOREGROUND, REASON_SERVICE_IN_USE))
+        assertFalse("its provider", isOnScreen(IMPORTANCE_FOREGROUND, REASON_PROVIDER_IN_USE))
+        assertFalse(isOnScreen(IMPORTANCE_FOREGROUND_SERVICE, REASON_UNKNOWN))
+        assertFalse(isOnScreen(IMPORTANCE_VISIBLE, REASON_UNKNOWN))
     }
 }
