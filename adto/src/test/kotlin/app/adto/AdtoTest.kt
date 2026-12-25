@@ -151,6 +151,7 @@ class AdtoTest {
         Adto.setEnabled(true, null)
         h.settle()
         assertEquals("no screen yet", emptyList<String>(), slots.calls)
+        assertEquals(emptyList<String>(), h.transport.paths)
 
         h.starts.open()
         h.settle()

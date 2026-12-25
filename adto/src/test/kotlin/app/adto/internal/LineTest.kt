@@ -9,6 +9,8 @@ import app.adto.AdtoUser
 import app.adto.testing.FakeClock
 import app.adto.testing.FakeDevice
 import app.adto.testing.FakeLogger
+import app.adto.testing.FakeStorage
+import app.adto.testing.FakeTransport
 import app.adto.testing.Harness
 import app.adto.testing.RecordingSlots
 import java.util.Date
@@ -56,7 +58,8 @@ class LineTest {
         jobs: CoroutineDispatcher = Dispatchers.IO,
     ): Sdk {
         val sdk = Sdk(Executor { it.run() }, log) { _, _ ->
-            Parts(FakeDevice(), FakeClock(TestCoroutineScheduler()), log, line, jobs, wiring)
+            val clock = FakeClock(TestCoroutineScheduler())
+            Parts(FakeDevice(), clock, log, FakeStorage(), FakeTransport(clock), line, jobs, wiring)
         }
         Adto.sdk = sdk
         Adto.initialize(RuntimeEnvironment.getApplication(), Harness.config().build())

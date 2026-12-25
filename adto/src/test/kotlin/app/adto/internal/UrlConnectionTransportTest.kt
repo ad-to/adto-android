@@ -1,5 +1,7 @@
 package app.adto.internal
 
+import app.adto.testing.FakeTransport.Companion.httpDate
+import app.adto.testing.Harness
 import app.adto.testing.LocalServer
 import app.adto.testing.LocalServer.Companion.answer
 import java.io.ByteArrayOutputStream
@@ -10,6 +12,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.zip.GZIPOutputStream
 import kotlin.concurrent.thread
+import kotlin.math.abs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -224,5 +227,34 @@ class UrlConnectionTransportTest {
         val noThreads = UrlConnectionTransport(Executors.newCachedThreadPool { throw OutOfMemoryError("unable to create native thread") })
         val full = runBlocking { runCatching { noThreads.send(request("http://127.0.0.1:1/"), null) } }.exceptionOrNull()
         assertEquals(TransportFailure.CONNECTION, (full as TransportException).kind)
+    }
+
+    @Test
+    fun `a phone with a wrong clock corrects it from the text and the date of a 401`() {
+        val threeHours = 3 * 3_600_000L
+        val harness = Harness()
+        val serverNow = harness.clock.wallMs() + threeHours
+        val server = serve { request, out ->
+            val signedAt = request.headers.getValue("x-adto-timestamp").toLong() * 1000
+            val date = arrayOf("Date: ${httpDate(serverNow)}", "X-Request-Id: r-1")
+            if (abs(signedAt - serverNow) > 30 * 60_000) {
+                out.answer(401, """{"error":{"code":"stale_timestamp","message":"old"}}""".toByteArray(), *date)
+            } else {
+                out.answer(200, """{"ok":true}""".toByteArray(), *date)
+            }
+        }
+        harness.start(Harness.config().baseUrl(server.url).build())
+        // The line of the harness runs when the test says so; this one runs by itself.
+        val core = harness.onLine { it }
+        val line = object : Line {
+            override fun post(failed: (Throwable) -> Unit, command: (Core) -> Unit) = command(core)
+            override suspend fun <T> run(block: (Core) -> T) = block(core)
+        }
+        val client = ApiClient(line, core.config, transport, AndroidClock)
+        val answer = runBlocking { client.ask(ApiRequest("POST", "/api/v1/links", "Failed", body = { mapOf("slug" to "x") })) }
+        assertEquals(200, answer.status)
+        assertEquals(2, server.received.size)
+        assertEquals(server.received[0].body, server.received[1].body)
+        assertEquals(threeHours, core.serverClock.offsetMs)
     }
 }

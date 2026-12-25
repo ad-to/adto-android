@@ -2,6 +2,7 @@ package app.adto.testing
 
 import app.adto.Adto
 import app.adto.AdtoConfig
+import app.adto.internal.Core
 import app.adto.internal.Parts
 import app.adto.internal.Sdk
 import app.adto.internal.Wiring
@@ -55,6 +56,8 @@ internal class Harness(var wiring: Wiring = Wiring()) {
             device = device,
             clock = clock,
             log = log,
+            storage = storage,
+            transport = transport,
             lineDispatcher = StandardTestDispatcher(scheduler, "line"),
             jobDispatcher = StandardTestDispatcher(scheduler, "jobs"),
             wiring = wiring,
@@ -71,6 +74,9 @@ internal class Harness(var wiring: Wiring = Wiring()) {
         sdk = newSdk()
         start(config)
     }
+
+    /** Something the test asks [Core] on the line, after everything posted so far. */
+    fun <T> onLine(read: (Core) -> T): T = now { sdk.ask { core, reply -> reply.success(read(core)) } }
 
     /** Runs everything that can run now. */
     fun settle() = scheduler.runCurrent()

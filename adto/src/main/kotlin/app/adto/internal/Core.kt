@@ -31,6 +31,16 @@ internal class Core(
     )
     val scheduler: Scheduler = JobScheduler(jobs, line)
 
+    // --- requests ---
+
+    val serverClock = ServerClock(parts.clock)
+    val api = ApiClient(line, config, parts.transport, parts.clock)
+    val settings = ServerSettings(this, SdkSettingsStore(parts.storage, parts.clock, parts.log)) {
+        parts.device.appInfo().packageName
+    }
+
+    // --- slots ---
+
     val install: InstallSlot by lazy(LazyThreadSafetyMode.NONE) { parts.wiring.install(this) }
     val claims: ClaimsSlot by lazy(LazyThreadSafetyMode.NONE) { parts.wiring.claims(this) }
     val links: LinkSlot by lazy(LazyThreadSafetyMode.NONE) { parts.wiring.links(this) }
@@ -65,7 +75,10 @@ internal class Core(
         if (on) {
             val changed = !enabled
             enabled = true
-            if (changed && screenShown) collectionOn(Cause.YES)
+            if (changed && screenShown) {
+                settings.refresh()
+                collectionOn(Cause.YES)
+            }
         } else {
             generation++
             permits.forEach { it.revoke() }
@@ -74,6 +87,8 @@ internal class Core(
             install.collectionOff()
             links.collectionOff()
             telemetry.collectionOff()
+            // They may still have waited for the settings.
+            if (screenShown) letLinksThrough()
         }
         reply.success(Unit)
     }
@@ -84,12 +99,22 @@ internal class Core(
     var screenShown: Boolean = false
         private set
 
+    private var linksReady = false
+
     /** The first screen of the process. */
     fun onScreenShown() {
         if (screenShown) return
         screenShown = true
+        // Off: links still go to the app, and need nothing from the server.
+        if (!enabled) return letLinksThrough()
+        val generation = generation
+        settings.beforeStart { if (canSend(generation)) collectionOn(Cause.SCREEN) }
+    }
+
+    private fun letLinksThrough() {
+        if (linksReady) return
+        linksReady = true
         links.linksReady()
-        if (enabled) collectionOn(Cause.SCREEN)
     }
 
     /** The app came back to the screen, after [onScreenShown]. */
@@ -99,6 +124,7 @@ internal class Core(
 
     /** All in one step: an event batch looks for a running install try to wait for. */
     private fun collectionOn(cause: Cause) {
+        letLinksThrough()
         install.collectionOn(cause)
         links.collectionOn(cause)
     }
