@@ -26,9 +26,12 @@ public object Adto {
     /**
      * Turns collection on or off and saves the choice. Throws [AdtoError] if an
      * opt-out could not be saved or finished, or if a yes could not delete the
-     * events from before it. The SDK then tries that answer again by itself when
-     * the user sees the app the next time. Cancelling the caller does not take
-     * the choice back.
+     * events from before it. While the app keeps running, the SDK tries that
+     * again when the user comes back to it.
+     *
+     * A yes also fails while an earlier opt-out is not finished. Then only the
+     * opt-out is tried again: call `setEnabled(true)` again later. Cancelling the
+     * caller does not take the choice back.
      */
     @JvmStatic
     @JvmSynthetic
