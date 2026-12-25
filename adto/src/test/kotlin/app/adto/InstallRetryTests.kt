@@ -264,7 +264,7 @@ class InstallRetryTests {
             return listOf("referrer_status", "referrer_claimed", "referrer_sent").map(h.savedInstall!!::get)
         }
         assertEquals(listOf("ok", true, true), noted(ReferrerStatus.OK, "utm_source=x"))
-        assertEquals("the server did not look at it", listOf("ok", true, false), noted(ReferrerStatus.OK, "utm_source=x", replayed = true))
+        assertEquals("the server did not look at it", listOf("ok", false, false), noted(ReferrerStatus.OK, "utm_source=x", replayed = true))
         assertEquals("ask again", listOf("timeout", false, false), noted(ReferrerStatus.TIMEOUT, null))
         assertEquals(listOf("service_unavailable", false, false), noted(ReferrerStatus.SERVICE_UNAVAILABLE, ""))
     }

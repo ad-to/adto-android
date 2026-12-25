@@ -40,17 +40,6 @@ import org.robolectric.annotation.Config
 class BehaviourCasesTest {
     private val file = BehaviourFile(Fixtures.text("behaviour/behaviour-cases.json"))
 
-    private fun ids(text: String) = text.trim().split(Regex("\\s+"))
-
-    /** What has to be built before a case can pass. A case that passes has to leave the list. */
-    private val waiting = listOf(
-        "what the stores know about the install" to """
-            consent-no-and-yes-during-referrer-read referrer-with-the-install referrer-click-beats-none
-            referrer-sent-then-click referrer-five-later-reads referrer-late-first-one referrer-after-the-install
-            referrer-claim-offline referrer-replayed-registration link-does-not-hold-the-start
-        """,
-    ).flatMap { (needs, cases) -> ids(cases).map { it to needs } }.toMap()
-
     /** What went wrong, or null. */
     private fun run(case: BehaviourCase): String? = try {
         BehaviourRun(file, case).run()
@@ -60,21 +49,11 @@ class BehaviourCasesTest {
     }
 
     @Test
-    fun `every case for Android passes, or is known to wait for a part that is not built`() {
+    fun `every case for Android passes`() {
         val (mine, others) = file.cases.partition { "android" in it.platforms }
         others.forEach { println("not for Android: ${it.id}") }
-        val problems = (waiting.keys - mine.map { it.id }.toSet()).map { "$it: there is no such case" }.toMutableList()
-        for (case in mine) {
-            val failure = run(case)
-            val needs = waiting[case.id]
-            when {
-                needs == null && failure != null -> problems += "${case.id}: $failure"
-                needs != null && failure == null -> problems += "${case.id}: passes. Take it off the list of those that wait for $needs"
-                needs != null -> println("waits for $needs: ${case.id}")
-            }
-        }
-        println("${mine.size - waiting.size} of ${mine.size} cases pass")
-        assertEquals("", problems.joinToString("\n"))
+        assertEquals("", mine.mapNotNull { case -> run(case)?.let { "${case.id}: $it" } }.joinToString("\n"))
+        println("${mine.size} cases pass")
     }
 
     @Test

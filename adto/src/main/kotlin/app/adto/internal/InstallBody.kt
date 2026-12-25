@@ -1,6 +1,7 @@
 package app.adto.internal
 
 import app.adto.AdtoCollection
+import app.adto.core.AdtoDevice
 import app.adto.device.AppInfo
 import app.adto.device.Carrier
 import app.adto.device.ConnectionType
@@ -83,7 +84,7 @@ internal suspend fun readForInstall(core: Core, generation: Int): InstallReads =
 private suspend fun readTier(core: Core, generation: Int): DeviceTier = coroutineScope {
     val device = core.parts.device
     // The registration waits this long for the stores anyway, and on a slow phone these reads need it too.
-    val longWait = maxOf(READ_WAIT_MS, core.config.installReferrerTimeoutMs)
+    val longWait = core.config.installReferrerTimeoutMs.coerceIn(READ_WAIT_MS, AdtoDevice.MAX_REFERRER_TIMEOUT_MS)
     val deviceId = async { read(longWait) { core.deviceValues.deviceId(generation) } }
     val hardware = async { read(longWait) { device.hardware() } }
     val screen = async { read(longWait) { device.screen() } }

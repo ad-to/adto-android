@@ -111,6 +111,12 @@ internal class FakeTransport(private val clock: Clock) : HttpTransport {
     /** Requests to [path] wait right before they are sent: the moment an opt-out has to stop them. */
     fun holdBeforeSend(path: String) = Hold().also { earlyHolds += path to it }
 
+    /** Holds no new request. One that is held already stays so, as in a process that ended. */
+    fun holdNoMore() {
+        holds.clear()
+        earlyHolds.clear()
+    }
+
     override suspend fun send(request: HttpRequest, permit: SendPermit?): HttpResponse? {
         val path = Sent(request, clock.wallMs()).path
         permit?.let { permits += it }

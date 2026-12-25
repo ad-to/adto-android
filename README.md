@@ -6,9 +6,9 @@
 
 The native Android SDK for [AdTo](https://adto.app), written in Kotlin.
 
-**Not ready to use.** Nothing is published. The public API is there and can be called, but the SDK does
-not read the store referrer of an install yet. If your app is written in Flutter or
-React Native, use [flutter_adto](https://github.com/ad-to/flutter_adto) or
+**Not ready to use.** Nothing is published. The public API is there and can be called, but
+`getAttributionData` does nothing yet. If your app is written in Flutter or React Native, use
+[flutter_adto](https://github.com/ad-to/flutter_adto) or
 [react-native-adto](https://github.com/ad-to/react-native-adto).
 
 ## What works now
@@ -38,6 +38,8 @@ React Native, use [flutter_adto](https://github.com/ad-to/flutter_adto) or
   forgets the customer.
 - The install is registered once, at the first screen. It is tried again when that fails, also after a
   restart, and the app gets the answer through `Adto.addInstallListener` and `Adto.currentInstall`.
+- The install referrer of the store goes with the registration. One that comes later is sent after it, and
+  when it changes the answer, the install listeners get the new one.
 - The app's settings are read from the server at the first screen and kept on the phone. Events that the
   Flutter SDK stored and did not send are sent.
 - What a request needs, inside the library: signing, one more try when the phone's clock is wrong, and
