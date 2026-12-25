@@ -163,16 +163,35 @@ class RecoveryTests {
     }
 
     @Test
-    fun `a loss that is told while a start still looks at its files is not missed`() {
+    fun `a loss that is told while a start still looks at its files counts when it is told again`() {
         registered()
         h.device.hold("appInfo")
         h.reopen()
         lose()
-        assertEquals(0, h.installs.size)
         h.device.release("appInfo")
         h.settle()
+        assertEquals("tracked", h.savedInstall!!["status"])
+        assertEquals(0, h.installs.size)
+        lose()
         assertEquals(INSTALL_ID, h.installs.single()["recovered_from"])
         assertEquals(newId, h.onLine { it.installId })
+    }
+
+    @Test
+    fun `a loss at any moment of a start ends in one new install, once it is told again`() {
+        for (steps in 0..60) {
+            val h = installHarness()
+            h.open()
+            h.transport.answer(INSTALLS, Fixtures.wire("install-verdict-organic").replace(INSTALL_ID, newId))
+            h.relaunch()
+            h.starts.open()
+            h.onLineAfter(steps) { it.install.recover(INSTALL_ID) }
+            h.settle()
+            h.onLine { it.install.recover(INSTALL_ID) }
+            h.settle()
+            assertEquals("$steps", INSTALL_ID, h.installs.single()["recovered_from"])
+            assertEquals("$steps", newId, h.onLine { it.installId })
+        }
     }
 
     @Test

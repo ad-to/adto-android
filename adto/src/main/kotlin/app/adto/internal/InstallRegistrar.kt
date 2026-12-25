@@ -27,9 +27,6 @@ internal class InstallRegistrar(private val core: Core) : InstallSlot {
     /** The try that runs, until its end is saved. */
     private var trying: Job? = null
 
-    /** That try is past its look at [saved], and will register. */
-    private var registering = false
-
     /** When to try again, on the clock that never goes back. Null while a try runs or collection is off, and when this process will not. */
     private var retryAtMs: Long? = null
     private var retryTimer: Cancellable? = null
@@ -106,7 +103,7 @@ internal class InstallRegistrar(private val core: Core) : InstallSlot {
     private suspend fun attempt(generation: Int): End {
         val installedAt = core.untilOptOut(generation) { firstInstallTime() }
         val decision = core.line.run {
-            saved.begin(installedAt).also { registering = it is InstallDecision.Start }
+            saved.begin(installedAt)
         }
         val state = when (decision) {
             InstallDecision.Settled -> return End.Settled
@@ -141,7 +138,6 @@ internal class InstallRegistrar(private val core: Core) : InstallSlot {
     /** All that follows a try, in one step. */
     private fun ended(end: End, generation: Int) {
         trying = null
-        registering = false
         endedAtMs = clock.monoMs()
         lastFailure = null
         val goesOn = core.canSend(generation)
@@ -190,8 +186,9 @@ internal class InstallRegistrar(private val core: Core) : InstallSlot {
     // --- what others ask ---
 
     override fun recover(lostInstallId: String) {
-        // A late answer can be about an install that was replaced already, and a try that registers replaces this one.
-        if (!core.collecting || registering || lostInstallId != core.installId) return
+        // A late answer can be about an install that was replaced already. A try that runs may have looked at the file
+        // before it changes here. The server says it again with every batch, so nothing is missed.
+        if (!core.collecting || trying != null || lostInstallId != core.installId) return
         if (!saved.beginRecovery(lostInstallId)) return
         log.debug { "The server does not know this install any more. It is registered again" }
         core.state.setInstallId(null)

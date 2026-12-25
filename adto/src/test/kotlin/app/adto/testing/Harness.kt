@@ -104,6 +104,13 @@ internal class Harness(var wiring: Wiring = Wiring()) {
     /** Something the test asks [Core] on the line, after everything posted so far. */
     fun <T> onLine(read: (Core) -> T): T = now { sdk.ask { core, reply -> reply.success(read(core)) } }
 
+    /** The same, but [steps] turns later: each time the line, the jobs and the app do what they have to do now. A test tries every number. */
+    fun onLineAfter(steps: Int, work: (Core) -> Unit) = sdk.ask<Unit>(null) { core, reply ->
+        fun turn(left: Int): Unit = if (left == 0) work(core) else core.line.post { turn(left - 1) }
+        turn(steps)
+        reply.success(Unit)
+    }
+
     /** Runs everything that can run now. */
     fun settle() = scheduler.runCurrent()
 
