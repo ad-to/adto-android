@@ -7,8 +7,10 @@ import app.adto.internal.Json
 import app.adto.internal.asObject
 import app.adto.internal.string
 import app.adto.testing.Fixtures
-import app.adto.testing.Harness
-import app.adto.testing.WorkingSlots
+import app.adto.testing.INSTALLS
+import app.adto.testing.INSTALL_ID
+import app.adto.testing.installHarness
+import app.adto.testing.installs
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -27,8 +29,7 @@ class FlutterStateTest {
     @get:Rule
     val temporary = TemporaryFolder()
 
-    private val h = Harness(WorkingSlots.wiring)
-    private val installId = "00000002-0000-4000-8000-000000000000"
+    private val h = installHarness()
 
     private fun file(file: StateFile) = File(temporary.root, file.fileName)
 
@@ -57,13 +58,23 @@ class FlutterStateTest {
         val old = original("registered", StateFile.EVENT_QUEUE).lines().filter { it.isNotEmpty() }.map { Json.readObject(it)!! }
         assertEquals(3, old.size)
         assertEquals(old, events())
-        assertEquals(installId, h.transport.sentTo("/api/v1/events").single().json["install_id"])
-        assertEquals("no second registration", 0, h.transport.sentTo("/api/v1/app-installs").size)
+        assertEquals(INSTALL_ID, h.transport.sentTo("/api/v1/events").single().json["install_id"])
+        assertEquals("no second registration", 0, h.transport.sentTo(INSTALLS).size)
         assertEquals("", file(StateFile.EVENT_QUEUE).readText())
 
         Adto.trackEvent("after")
         h.now { Adto.flush() }
         assertEquals("customer-1", events().last().string("customer_id"))
+    }
+
+    @Test
+    fun `a registered install whose id is in its own file only goes on too`() {
+        file(StateFile.INSTALL).writeText(original("registered", StateFile.INSTALL))
+        open("no-other-files")
+        h.advance(60_000)
+        assertEquals(emptyList<Any>(), h.installs)
+        assertEquals(INSTALL_ID, h.onLine { it.state.installId })
+        assertEquals("the file stays as it is", original("registered", StateFile.INSTALL), file(StateFile.INSTALL).readText())
     }
 
     @Test
@@ -97,10 +108,16 @@ class FlutterStateTest {
     }
 
     @Test
-    fun `an install that is not registered yet has no choice and collects`() {
+    fun `an install that is not registered yet has no choice, and is registered with the same id`() {
+        val saved = Json.readObject(original("waiting-install", StateFile.INSTALL))!!
         open("waiting-install")
         assertTrue(h.now { Adto.isEnabled() })
-        assertEquals(null, h.onLine { it.installId })
+        val sent = h.installs.single()
+        assertEquals(saved["install_attempt_id"], sent["install_attempt_id"])
+        assertEquals(3L, sent["attempt"])
+        assertEquals("http_503", sent["previous_error"])
+        assertEquals(INSTALL_ID, h.onLine { it.installId })
+        assertEquals("tracked", Json.readObject(file(StateFile.INSTALL).readText())!!["status"])
         assertEquals(emptyList<String>(), h.log.warnings)
     }
 }
