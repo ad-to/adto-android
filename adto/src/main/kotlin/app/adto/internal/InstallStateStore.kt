@@ -112,6 +112,10 @@ internal class InstallStateStore(private val storage: Storage, private val clock
     var current: InstallState? = null
         private set
 
+    /** Whether the last look found a file from another phone. */
+    var isForeign: Boolean = false
+        private set
+
     /** As the phone says it, once that is known. */
     private var firstInstallTime: Long? = null
 
@@ -125,7 +129,8 @@ internal class InstallStateStore(private val storage: Storage, private val clock
         val saved = current ?: read()
         val here = this.firstInstallTime
         val there = saved?.firstInstallTime
-        current = saved.takeIf { here == null || there == null || here == there }
+        isForeign = here != null && there != null && here != there
+        current = saved.takeIf { !isForeign }
         return current
     }
 

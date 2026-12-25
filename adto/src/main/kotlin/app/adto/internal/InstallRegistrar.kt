@@ -105,7 +105,11 @@ internal class InstallRegistrar(private val core: Core) : InstallSlot {
 
     private suspend fun attempt(generation: Int): End {
         val installedAt = core.untilOptOut(generation) { firstInstallTime() }
-        val decision = core.line.run { if (core.canSend(generation)) saved.begin(installedAt) else null }
+        val decision = core.line.run {
+            if (!core.canSend(generation)) return@run null
+            look(installedAt)
+            saved.begin(installedAt)
+        }
         val state = when (decision) {
             null -> return End.Unbegun
             InstallDecision.Settled -> return End.Settled
@@ -203,10 +207,20 @@ internal class InstallRegistrar(private val core: Core) : InstallSlot {
     override suspend fun registeredBefore(): Boolean {
         val installedAt = firstInstallTime()
         return core.line.run {
-            val state = saved.load(installedAt)
-            if (registeredThisProcess) return@run false
-            state?.status == InstallStatus.TRACKED || state?.status == InstallStatus.ABANDONED
+            // A no changes nothing that is saved.
+            if (!core.enabled) return@run false
+            val state = look(installedAt) ?: return@run false
+            // The file says which install it is about, and the phone does not say whether that is this one.
+            if (installedAt == null && state.firstInstallTime != null) return@run false
+            !registeredThisProcess && (state.status == InstallStatus.TRACKED || state.status == InstallStatus.ABANDONED)
         }
+    }
+
+    /** What is saved for this install. The id beside a file from another phone is that phone's too, so it goes: no event may name it. */
+    private fun look(installedAt: Long?): InstallState? {
+        val state = saved.load(installedAt)
+        if (saved.isForeign) core.state.setInstallId(null)
+        return state
     }
 
     override suspend fun awaitBeforeEvents(generation: Int) {

@@ -485,6 +485,77 @@ class InstallRetryTests {
         assertEquals("and nothing is written", file, h.storage.text(StateFile.INSTALL))
     }
 
+    /** What another phone left, which came here with a backup, and an event that is not sent yet. */
+    private fun restore() {
+        save("tracked", 1, begunMsAgo = 1000, more = ""","install_id":"other-phone","package_first_install_ts":5""")
+        h.storage.put(StateFile.SDK_STATE, """{"install_id":"other-phone"}""")
+        h.storage.put(StateFile.EVENT_QUEUE, """{"event_id":"e","name":"stored","client_timestamp":"2026-12-25T09:00:00.000Z"}""" + "\n")
+    }
+
+    @Test
+    fun `no event names the install of the phone that a backup came from`() {
+        for (background in listOf(true, false)) {
+            restore()
+            h.transport.answer(INSTALLS, 400, "{}")
+            h.relaunch()
+            if (background) {
+                h.settle()
+                assertEquals("this install is not registered, so nothing goes yet", emptyList<String>(), h.transport.paths)
+                assertNull("$background", h.onLine { it.installId })
+            }
+            h.starts.open()
+            h.settle()
+            assertFalse("$background", "install_id" in h.transport.sentTo(EVENTS).single().json)
+            assertNull("$background", h.onLine { it.installId })
+            assertFalse("$background", "other-phone" in h.storage.text(StateFile.SDK_STATE)!!)
+            assertEquals("$background", 1L, h.installs.first()["attempt"])
+        }
+    }
+
+    @Test
+    fun `the id of another phone also goes when only the try itself learns the time of the install`() {
+        restore()
+        // The first look gave up its wait for this read.
+        h.device.delays["appInfo"] = 4000
+        h.start()
+        h.advance(3500)
+        assertEquals("nobody knows yet", "other-phone", h.onLine { it.installId })
+        h.transport.answer(INSTALLS, 400, "{}")
+        h.starts.open()
+        h.advance(3000)
+        assertNull(h.onLine { it.installId })
+        assertEquals(1, h.installs.size)
+    }
+
+    @Test
+    fun `under a no the files of another phone stay as they are`() {
+        restore()
+        h.device.hold("appInfo")
+        h.start()
+        h.settle()
+        h.setEnabled(false)
+        h.settle()
+        val state = h.storage.text(StateFile.SDK_STATE)
+        h.device.release("appInfo")
+        h.advance(60_000)
+        assertEquals(state, h.storage.text(StateFile.SDK_STATE))
+        assertTrue(state!!, "other-phone" in state)
+    }
+
+    @Test
+    fun `a file that names a time is kept, but not trusted, when the phone does not say its own`() {
+        restore()
+        h.device.appInfoValue = h.device.appInfoValue.copy(firstInstallTime = null)
+        h.start()
+        h.settle()
+        assertEquals("nothing goes in the background", emptyList<String>(), h.transport.paths)
+        assertEquals("other-phone", h.onLine { it.installId })
+        h.starts.open()
+        h.settle()
+        assertEquals(0, h.installs.size)
+        assertEquals("other-phone", h.transport.sentTo(EVENTS).single().json["install_id"])
+    }
+
     @Test
     fun `a no while the last process's try is waited for stops that too`() {
         save("pending", 1, begunMsAgo = 10_000)
