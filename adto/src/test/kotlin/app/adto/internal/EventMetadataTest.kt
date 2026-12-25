@@ -147,7 +147,7 @@ class EventMetadataTest {
             assertNull(linkMetadata(tooLarge))
             val request = AdtoLinkRequest.Builder("spring").metadata(tooLarge).build()
             assertNull(request.metadata)
-            assertTrue(request.isTooLarge)
+            assertTrue(request.hasBadMetadata)
         }
     }
 
@@ -165,6 +165,21 @@ class EventMetadataTest {
         // The same value in two places is no reason.
         val shared = listOf(1L)
         assertEquals(mapOf("a" to shared, "b" to shared), linkMetadata(mapOf("a" to shared, "b" to shared)))
+    }
+
+    @Test
+    fun `a map or list that throws while it is read is no data for a link, wherever it is`() {
+        val list = Iterable<Int> { error("bad value") }
+        val late = Iterable<Any> { sequence { yield(1); throw ConcurrentModificationException() }.iterator() }
+        val map = object : AbstractMap<String, Any>() {
+            override val entries: Set<Map.Entry<String, Any>> get() = error("bad value")
+        }
+        for (bad in listOf(list, late, map)) {
+            assertNull(linkMetadata(mapOf("ok" to 1, "bad" to bad)))
+            assertNull(linkMetadata(mapOf("ok" to 1, "in" to listOf(mapOf("bad" to bad)))))
+            assertEquals("an event goes without it", mapOf("ok" to 1L), eventMetadata(mapOf("ok" to 1, "bad" to bad)))
+        }
+        assertNull(linkMetadata(map))
     }
 
     @Test

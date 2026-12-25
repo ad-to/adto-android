@@ -22,7 +22,7 @@ public class AdtoError internal constructor(
         /** The server could not be reached, or did not answer in time. */
         NETWORK,
 
-        /** The SDK has not started, could not save a choice, or was given a link whose data is too large. */
+        /** The SDK has not started, could not save a choice, or was given a link whose data it cannot send. */
         CONFIGURATION,
 
         /** A link could not be read. */

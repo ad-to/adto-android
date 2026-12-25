@@ -21,8 +21,8 @@ public class AdtoLinkRequest private constructor(builder: Builder) {
     public val adgroup: String? = builder.adgroup
     public val creative: String? = builder.creative
 
-    /** Its [metadata] was too large to copy. It is null then, and the link is not created. */
-    internal val isTooLarge: Boolean = builder.isTooLarge
+    /** Its [metadata] could not be copied whole. It is null then, and the link is not created. */
+    internal val hasBadMetadata: Boolean = builder.hasBadMetadata
 
     override fun toString(): String = "AdtoLinkRequest(slug=$slug)"
 
@@ -32,7 +32,7 @@ public class AdtoLinkRequest private constructor(builder: Builder) {
             private set
         internal var metadata: Map<String, Any?>? = null
             private set
-        internal var isTooLarge: Boolean = false
+        internal var hasBadMetadata: Boolean = false
             private set
         internal var appId: String? = null
             private set
@@ -67,11 +67,11 @@ public class AdtoLinkRequest private constructor(builder: Builder) {
         /**
          * Your own data, given to the app with the install or the opened link. May hold what
          * [Adto.trackEvent] takes, and is copied like it. [Adto.createLink] fails when the whole link is larger
-         * than 1 MB, or when more than 32 maps and lists are inside each other.
+         * than 1 MB, when more than 32 maps and lists are inside each other, or when one of them throws while it is read.
          */
         public fun metadata(value: Map<String, Any?>?): Builder = apply {
             metadata = value?.let(::linkMetadata)
-            isTooLarge = value != null && metadata == null
+            hasBadMetadata = value != null && metadata == null
         }
 
         /** The app the link belongs to. Default: the account's first app. */

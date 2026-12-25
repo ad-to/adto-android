@@ -253,27 +253,38 @@ class LinkApiTests {
         assertEquals(2, h.transport.sent.size)
     }
 
-    // --- data that is too large ---
+    // --- data that cannot be sent ---
 
     @Test
-    fun `a link that is too large or nested too deep is an error, and is not sent`() {
+    fun `a link whose data cannot be sent whole is an error, and is not sent`() {
         val h = started()
         val self = mutableMapOf<String, Any?>("a" to 1).also { it["self"] = it }
         val requests = mapOf(
             "text" to request().metadata(mapOf("a" to "x".repeat(MAX_LINK_BYTES))),
             "another field" to request().ogDescription("x".repeat(MAX_LINK_BYTES)),
             "in itself" to request().metadata(self),
+            "throws" to request().metadata(mapOf("ok" to 1, "a" to Iterable<Int> { error("bad value") })),
             "deep" to request().metadata(mapOf("a" to (1..40).fold<Int, Any>(1) { inner, _ -> listOf(inner) })),
         )
         for ((name, request) in requests) {
             val error = h.errorOf { Adto.createLink(request.build()) }
             assertEquals(name, AdtoError.Type.CONFIGURATION, error.type)
-            assertEquals(name, "Failed to create link: its data is too large or nested too deep", error.message)
+            assertEquals(name, "Failed to create link: its data could not be read, is too large or is nested too deep", error.message)
         }
         assertEquals(emptyList<String>(), h.transport.paths)
         // The app corrects it in the same builder.
         assertEquals("spring", h.now { Adto.createLink(requests["in itself"]!!.metadata(mapOf("a" to 1)).build()) }.slug)
         assertNotNull(h.now { Adto.createLink(requests["deep"]!!.metadata(null).build()) })
+    }
+
+    @Test
+    fun `an error about the data comes at once, and does not wait for the phone`() {
+        val h = harness()
+        h.device.hold("appInfo")
+        h.start()
+        h.settle()
+        val error = h.errorOf { Adto.createLink(request().metadata(mapOf("a" to "x".repeat(2 * MAX_LINK_BYTES), "b" to 1)).build()) }
+        assertEquals(AdtoError.Type.CONFIGURATION, error.type)
     }
 
     @Test

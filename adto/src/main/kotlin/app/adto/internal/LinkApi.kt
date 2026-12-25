@@ -9,7 +9,9 @@ import app.adto.AdtoLinkResolution
 internal class LinkApi(private val core: Core) {
     fun createLink(link: AdtoLinkRequest, reply: Reply<AdtoLink>) = core.answer(reply) {
         val failure = "Failed to create link"
-        val body = linkBody(link, thisApp()) ?: throw AdtoError(AdtoError.Type.CONFIGURATION, "$failure: its data is too large or nested too deep")
+        // Before the wait for the phone.
+        val body = (if (link.hasBadMetadata) null else linkBody(link, thisApp()))
+            ?: throw AdtoError(AdtoError.Type.CONFIGURATION, "$failure: its data could not be read, is too large or is nested too deep")
         ask(ApiRequest("POST", "/api/v1/links", failure, accept = setOf(201), body = { body })).toLink()
     }
 
@@ -35,9 +37,8 @@ internal class LinkApi(private val core: Core) {
 }
 
 /** Null when it is too large: a link never loses a part of its data for that. */
-private fun linkBody(link: AdtoLinkRequest, thisApp: Map<String, Any?>): Map<String, Any?>? {
-    if (link.isTooLarge) return null
-    return linkedMapOf(
+private fun linkBody(link: AdtoLinkRequest, thisApp: Map<String, Any?>): Map<String, Any?>? =
+    linkedMapOf(
         "slug" to link.slug,
         "target" to link.target,
         "metadata" to link.metadata,
@@ -55,7 +56,6 @@ private fun linkBody(link: AdtoLinkRequest, thisApp: Map<String, Any?>): Map<Str
         "adgroup" to link.adgroup,
         "creative" to link.creative,
     ).filterValues { it != null }.plus(thisApp).takeIf { Json.write(it).toByteArray().size <= MAX_LINK_BYTES }
-}
 
 /** Anyone may ask where a link leads, so it carries nothing that says who does. */
 internal fun resolveRequest(name: LinkName, timeoutMs: Long = 30_000) = ApiRequest(

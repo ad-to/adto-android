@@ -38,16 +38,16 @@ internal const val MAX_LINK_BYTES = 1024 * 1024
 /**
  * The same for the data of a link, which stays with the link, so it is never
  * cut: null when it is too large to copy, has more than [MAX_DEPTH] maps and
- * lists inside each other, or contains itself. Whether the server takes what is
- * left is only known for the whole link.
+ * lists inside each other, contains itself, or fails while it is read. Whether
+ * the server takes what is left is only known for the whole link.
  */
 internal fun linkMetadata(metadata: Map<*, *>): Map<String, Any?>? = try {
     copyOf(metadata, MAX_LINK_BYTES.toLong(), whole = true)
-} catch (_: TooLarge) {
+} catch (_: NotWhole) {
     null
 }
 
-private class TooLarge : Exception()
+private class NotWhole : Exception()
 
 private fun copyOf(metadata: Map<*, *>?, maxBytes: Long, whole: Boolean = false): Map<String, Any?>? {
     if (metadata == null) return null
@@ -56,7 +56,7 @@ private fun copyOf(metadata: Map<*, *>?, maxBytes: Long, whole: Boolean = false)
     return if (safe === OMIT) emptyMap() else safe as Map<String, Any?>
 }
 
-/** [whole]: it throws [TooLarge] where it would leave out or cut something because of its size. */
+/** [whole]: it throws [NotWhole] where it would leave out a map or list, or a part of one. */
 private class MetadataCopy(private val maxBytes: Long, private val whole: Boolean) {
     /** Two characters for each, at least. */
     private val maxItems = if (whole) maxBytes / 2 else MAX_ITEMS.toLong()
@@ -92,25 +92,25 @@ private class MetadataCopy(private val maxBytes: Long, private val whole: Boolea
 
     /** The same value may stand in two places, but not inside itself. */
     private inline fun inside(value: Any, copy: () -> Any): Any {
-        if (path.size >= MAX_DEPTH || path.containsKey(value)) return tooLarge()
+        if (path.size >= MAX_DEPTH || path.containsKey(value)) return leaveOut()
         path[value] = Unit
         val before = bytes
         return try {
             copy()
-        } catch (e: TooLarge) {
+        } catch (e: NotWhole) {
             throw e
         } catch (_: Exception) {
             // The app's own collection failed, or changed while it was read.
             bytes = before
-            OMIT
+            leaveOut()
         } finally {
             path.remove(value)
         }
     }
 
-    private fun tooLarge(): Any = if (whole) throw TooLarge() else OMIT
+    private fun leaveOut(): Any = if (whole) throw NotWhole() else OMIT
 
-    private fun isFull(): Boolean = bytes > maxBytes && (!whole || throw TooLarge())
+    private fun isFull(): Boolean = bytes > maxBytes && (!whole || throw NotWhole())
 
     // Both read the app's collection to its end first: what is left out must not count.
 
@@ -138,7 +138,7 @@ private class MetadataCopy(private val maxBytes: Long, private val whole: Boolea
         val given = ArrayList<Any?>()
         for (item in items) {
             // A lazy one may never end.
-            if (given.size >= maxItems) return tooLarge()
+            if (given.size >= maxItems) return leaveOut()
             given += item
         }
         val copy = ArrayList<Any?>()
