@@ -602,6 +602,24 @@ class InstallRetryTests {
     }
 
     @Test
+    fun `the install names no id before its file was compared with this phone`() {
+        restore()
+        // The start gives up its wait for this read, and the try is still at it.
+        h.device.delays["appInfo"] = 5000
+        h.start()
+        h.starts.open()
+        h.advance(4000)
+        assertNull(h.onLine { it.install.installId })
+        h.advance(4000)
+        assertEquals(INSTALL_ID, h.onLine { it.install.installId })
+        h.device.delays.clear()
+        h.relaunch()
+        assertNull(h.onLine { it.install.installId })
+        h.settle()
+        assertEquals("the look of a start in the background counts too", INSTALL_ID, h.onLine { it.install.installId })
+    }
+
+    @Test
     fun `under a no the files of another phone stay as they are`() {
         restore()
         h.device.hold("appInfo")
