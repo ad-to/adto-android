@@ -11,10 +11,13 @@ internal class FakeClock(private val scheduler: TestCoroutineScheduler) : Clock 
     var wallShiftMs = 0L
     var offsetMin = 180
 
-    override fun wallMs() = START_MS + wallShiftMs + scheduler.currentTime
+    /** The phone slept this long: its clocks went on, but no timer did. */
+    var sleptMs = 0L
+
+    override fun wallMs() = START_MS + wallShiftMs + sleptMs + scheduler.currentTime
 
     // Not the same start, so that nobody can mix the two up.
-    override fun monoMs() = 1_000_000 + scheduler.currentTime
+    override fun monoMs() = 1_000_000 + sleptMs + scheduler.currentTime
 
     override fun utcOffsetMin() = offsetMin
 

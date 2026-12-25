@@ -155,6 +155,8 @@ class HarnessTest {
     @Test
     fun `a held read of the phone waits`() {
         h.start()
+        h.settle()
+        h.device.reads.clear()
         h.device.hold("deviceId")
         val read = h.call { h.device.deviceId() }
         h.settle()
