@@ -17,10 +17,14 @@ import app.adto.device.StoreReferrer
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.delay
 
 /** A phone whose every value a test can set, and whose every read it can [hold]. */
 internal class FakeDevice : Device {
     var mainProcess = true
+
+    /** Whether the app was opened before the SDK started. */
+    var onScreen = false
     var languageValue: String? = "en_US"
     var osVersionValue: String? = "15"
     var deviceIdValue: String? = "0123456789abcdef"
@@ -63,13 +67,18 @@ internal class FakeDevice : Device {
         held.remove(name)?.complete(Unit)
     }
 
+    /** How long the suspending read of a name takes. */
+    val delays = mutableMapOf<String, Long>()
+
     private suspend fun <T> read(name: String, value: () -> T): T {
         reads += name
+        delays[name]?.let { delay(it) }
         held[name]?.await()
         return value()
     }
 
     override fun isMainProcess() = mainProcess
+    override fun isOnScreen() = onScreen
     override fun language() = languageValue
     override fun osVersion() = osVersionValue
     override fun stateFolder() = stateFolderValue

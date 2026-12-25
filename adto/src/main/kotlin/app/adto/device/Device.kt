@@ -28,6 +28,12 @@ internal interface Device {
      */
     fun isMainProcess(): Boolean
 
+    /**
+     * Whether the app has a screen that the user sees now. False when Android
+     * does not say. Also true for a service that an app on the screen uses.
+     */
+    fun isOnScreen(): Boolean
+
     /** The user's first language as `en_US` or `zh_Hans_CN`, in the codes of today (`he`, not `iw`). */
     fun language(): String?
 

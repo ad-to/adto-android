@@ -2,6 +2,7 @@ package app.adto.device
 
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.app.ActivityManager
 import android.app.Application
 import android.content.Context
 import android.content.pm.PackageManager
@@ -55,6 +56,12 @@ internal class AndroidDevice(
         val process = orNull { processName() } ?: return true
         return process == orNull { context.applicationInfo.processName }
     }
+
+    override fun isOnScreen(): Boolean = orNull {
+        val process = ActivityManager.RunningAppProcessInfo()
+        ActivityManager.getMyMemoryState(process)
+        process.importance == ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND
+    } ?: false
 
     override fun language(): String? = orNull { languageCode(resources.configuration.locales[0]) }
 
