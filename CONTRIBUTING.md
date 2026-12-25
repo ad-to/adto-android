@@ -52,9 +52,11 @@ folder, or its path in `FLUTTER_ADTO_REPO`.
 - **Jobs beside the line** do what waits: requests, reads of the phone, timers. They hold no state
   and come back with `line.run { core -> … }`.
 - **The saved choice** (`SdkStateStore`) is read when `Core` is made, before any call. A file that
-  cannot be read is not "nothing saved": collection is off, and the file is left alone.
+  cannot be read is not "nothing saved": collection is off, and the file is left alone. It is read again
+  when the app comes to the screen. A no that could not be saved is tried again then too.
 - **The app's screens** (`AppStarts`). A process can run without a screen, for a push message or a job.
-  Then nobody opened the app, and only the stored events of a registered install are sent.
+  Then nobody opened the app, and only the stored events of a registered install are sent. What Android
+  says about activities from before the start is read from its source and not tried on a phone.
 - **When the work runs.** `Core.enabled` is the choice. `Core.collecting` is later: the first screen was
   shown and the settings were waited for. A slot sends from `collectionOn` on. What comes earlier waits
   in the slot. All of it starts in one place, `Core.collectWithSettings`.

@@ -81,7 +81,8 @@ internal class Core(
     /**
      * For jobs: a sleep or a read of the phone that an opt-out ends. Null then,
      * and when work of [generation] may not send any more. The job itself goes
-     * on, to save how it ended.
+     * on, to save how it ended. A [block] that can give null itself looks the
+     * same here: ask [canSend] on the line to tell the two apart.
      */
     suspend fun <T> untilOptOut(generation: Int, block: suspend () -> T): T? {
         val wait = line.run { if (it.canSend(generation)) consent.startUntilOptOut(block) else null } ?: return null

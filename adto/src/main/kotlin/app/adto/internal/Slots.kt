@@ -109,7 +109,10 @@ internal interface LinkSlot {
     /** The first activity had no link: `getInitialLink` can answer. */
     fun noLaunchLink()
 
-    /** From now on links are handled as they come. Called also when collection is off. */
+    /**
+     * From now on links are handled as they come. Called also when collection is
+     * off. It can come before the launch link, and before or after [collectionOn].
+     */
     fun linksReady()
 
     fun collectionOn(cause: Cause)
