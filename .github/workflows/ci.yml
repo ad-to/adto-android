@@ -30,7 +30,15 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
-          cache: gradle
+      # What was downloaded before. Each job keeps its own, because they need different files, and a
+      # changed build file starts from the last one: Maven refuses too many downloads.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ github.job }}-${{ hashFiles('**/*.gradle.kts', 'gradle/libs.versions.toml', 'gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: gradle-${{ github.job }}-
       - run: ./gradlew :adto:check --console=plain
       # What an app would get: dependencies, manifest, R8 rules, Java level.
       - run: ./gradlew :adto:publishReleasePublicationToBuildFolderRepository --console=plain
@@ -72,7 +80,13 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
-          cache: gradle
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ github.job }}-${{ hashFiles('**/*.gradle.kts', 'gradle/libs.versions.toml', 'gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: gradle-${{ github.job }}-
       # With and without the Samsung and Xiaomi libraries.
       - run: ./gradlew :r8-check:assembleRelease --console=plain
       - run: tool/check_r8.sh
