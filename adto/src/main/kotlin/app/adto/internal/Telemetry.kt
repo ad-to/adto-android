@@ -55,9 +55,10 @@ internal class Telemetry(private val core: Core) : TelemetrySlot {
             },
         )
         if (key == state.lastIdentify) return
-        // Without a choice about collection the event may expire before it is ever sent, so no key is saved. Then only
-        // one that still waits counts, and not after a logout.
-        val waits = state.customerId == user.customerId && isLastQueued(event)
+        // Without a choice about collection the event may expire before it is ever sent, so no key is saved. A repeat is
+        // left out then while the event waits for the choice, but not after a logout. After a yes it is stored once more:
+        // the one that waits may be too old to be sent.
+        val waits = !core.enabled && state.customerId == user.customerId && isLastQueued(event)
         // Stored before the key: a process that ends in between sends it twice, and not never.
         if (!waits) add(event)
         state.setCustomer(user.customerId, identifyKey = key.takeIf { core.enabled && isLastQueued(event) })

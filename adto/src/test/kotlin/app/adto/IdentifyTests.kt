@@ -261,14 +261,35 @@ class IdentifyTests {
     }
 
     @Test
-    fun `without a choice an event that waits is not stored again right after the yes`() {
+    fun `a repeat right after the yes is stored once more, and then skipped`() {
         open(noChoice)
         identify("A")
         h.setEnabled(true)
-        repeat(2) { identify("A") }
+        repeat(3) { identify("A") }
         h.settle()
         flush()
-        assertEquals(1, identifies().size)
+        assertEquals(2, identifies().size)
+    }
+
+    @Test
+    fun `one that got too old before the yes is sent again`() {
+        // Before the first screen it is still in the queue then, and leaves it unsent.
+        for (screen in listOf(true, false)) {
+            h = newHarness()
+            h.start(noChoice)
+            if (screen) h.starts.open()
+            identify("A")
+            h.advance(8 * 86_400_000L)
+            h.setEnabled(true)
+            identify("A")
+            h.settle()
+            if (!screen) {
+                assertEquals(2, h.storedEvents.size)
+                h.starts.open()
+            }
+            flush()
+            assertEquals("a screen before it: $screen", 1, identifies().size)
+        }
     }
 
     @Test
