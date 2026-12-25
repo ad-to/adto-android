@@ -40,7 +40,7 @@ folder, or its path in `FLUTTER_ADTO_REPO`.
 | `adto/src/main/kotlin/app/adto/internal` | The SDK itself |
 | `adto/src/test/kotlin/app/adto/testing` | `Harness`: the whole SDK on fakes, and on time that only the test moves |
 | `adto/src/test/resources/fixtures` | Server answers and link cases, the same in every AdTo SDK. Copies too |
-| `adto/src/test/resources/fixtures/behaviour` | What every AdTo SDK must do, as cases. A copy; its README says of what, and `BehaviourCasesTest` lists the cases that wait for a part that is not built |
+| `adto/src/test/resources/fixtures/behaviour` | What every AdTo SDK must do, as cases. A copy; its README says of what. `BehaviourCasesTest` runs every case for Android |
 | `adto/src/test/resources/fixtures/flutter-state` | State folders written by the Flutter SDK's own code, which this SDK has to read. Its README says how they were made |
 | `r8-check` | The smallest app with R8 on, for the check above. Not a sample |
 
@@ -91,10 +91,14 @@ folder, or its path in `FLUTTER_ADTO_REPO`.
   names it. When the server says that the link is not live (404 or 410), events name the newest open before
   it that was not refused. An answer without `x-request-id` is not from AdTo and says nothing about a link.
 - **No report names the install of another phone.** A backup brings the SDK's files along. So
-  `InstallSlot.installId` is null until the file of the install was compared with this phone.
+  `InstallSlot.installId` is null until the file of the install was compared with this phone. A late claim goes
+  only to that id. `Core.installId` can also be one that `getAttributionData` learned: that is kept only when
+  nobody will register this install any more (`isSettled`), and only events name it.
 - **The app's calls about links** (`LinkApi`) are not reports: they need no screen and no consent, and a no
   does not stop them. The data of a link is never cut. `createLink` fails when the request is over 1 MB, when more
-  than 32 maps and lists are inside each other, or when one of them throws while it is read. Only a value that
+  than 32 maps and lists are inside each other, when one of them throws while it is read, or when they have far
+  more values than fit, sent or not. A copy counts each value while it reads it, so data without an end cannot
+  hold the app (`EventMetadata.kt`, for events too). Only a value that
   JSON does not have, and one whose key is not text, a number or a boolean, is left out. A new link names
   this app (`package_name` and `platform`), because an account can have several.
 - **Customers and events** (`Telemetry`). An event is complete when it is stored, with the customer, the

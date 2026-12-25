@@ -6,12 +6,12 @@
 
 The native Android SDK for [AdTo](https://adto.app), written in Kotlin.
 
-**Not ready to use.** Nothing is published. The public API is there and can be called, but
-`getAttributionData` does nothing yet. If your app is written in Flutter or React Native, use
-[flutter_adto](https://github.com/ad-to/flutter_adto) or
+**Not published yet.** All parts of the SDK are there and tested, but only on a computer: it was not
+tried on a real phone or against the live AdTo server. If your app is written in Flutter or React
+Native, use [flutter_adto](https://github.com/ad-to/flutter_adto) or
 [react-native-adto](https://github.com/ad-to/react-native-adto).
 
-## What works now
+## What it does
 
 - The public API, `app.adto.Adto`, from Kotlin and from Java: every call can be made from any thread
   and is handled in order. In Java, a call that gives nothing back takes an `AdtoCompletion`, and the
@@ -45,7 +45,7 @@ The native Android SDK for [AdTo](https://adto.app), written in Kotlin.
 - `Adto.diagnostics()` says what is set up wrongly: a start that failed, a key of the wrong environment,
   a package or link domain that is not as in the dashboard, and a link domain that Android has not
   verified. It sends nothing. It compares with the settings that the SDK last got from the server, and
-  says so when there are none yet.
+  says so when there are none.
 - An app can have only one AdTo SDK: when another one, such as the Flutter SDK, has started first, this
   one does not start and says so.
 - The app's settings are read from the server at the first screen and kept on the phone. Events that the
@@ -56,10 +56,10 @@ The native Android SDK for [AdTo](https://adto.app), written in Kotlin.
   device id and hardware, language, screen and display settings, how the app was opened, the
   connection type, the carrier, the clipboard, Meta's referrer, and the install referrers of Google
   Play, Huawei, Samsung, Xiaomi and vivo. Google Play, Samsung and Xiaomi are tested against fake
-  stores. Nothing has been tried on a phone yet.
+  stores.
 - The R8 rules that keep the Samsung and Xiaomi referrer libraries working in a release build.
 
-## What it will need
+## What it needs
 
 - Android 7.0 (API 24) or later.
 - An app built with Kotlin 2.1 or later, or with Java 11 or later.

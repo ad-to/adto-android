@@ -67,7 +67,8 @@ public class AdtoLinkRequest private constructor(builder: Builder) {
         /**
          * Your own data, given to the app with the install or the opened link. May hold what
          * [Adto.trackEvent] takes, and is copied like it. [Adto.createLink] fails when the whole link is larger
-         * than 1 MB, when more than 32 maps and lists are inside each other, or when one of them throws while it is read.
+         * than 1 MB, when it has far more values than fit in that, when more than 32 maps and lists are inside each
+         * other, or when one of them throws while it is read.
          */
         public fun metadata(value: Map<String, Any?>?): Builder = apply {
             metadata = value?.let(::linkMetadata)
