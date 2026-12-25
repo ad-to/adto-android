@@ -33,6 +33,30 @@ class ScreenParamsTest {
     }
 
     @Test
+    fun `an emoji is not cut in half`() {
+        fun param(text: String) = screenParams(mapOf("q" to text))!!["q"]
+        for ((max, cut) in listOf<Pair<Int, (String) -> Any?>>(256 to ::param, 200 to ::screenName)) {
+            val before = "x".repeat(max - 1)
+            assertEquals(before, cut("$before😀 and more"))
+            assertEquals("${before.drop(1)}😀", cut("${before.drop(1)}😀 and more"))
+            // Half of one that the app gave is not the SDK's to repair.
+            assertEquals("$before\ud83d", cut("$before\ud83dx"))
+        }
+    }
+
+    @Test
+    fun `a name is trimmed as on every other platform`() {
+        val spaces = "\t\n\u000b\u000c\r \u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000\ufeff"
+        for (space in spaces) {
+            assertEquals("U+%04x".format(space.code), "my$space home", screenName("$space${space}my$space home$space"))
+        }
+        assertEquals("", screenName(spaces))
+        for (other in "\u001c\u001d\u001e\u001f\u0000\u180e\u200b") {
+            assertEquals("U+%04x".format(other.code), "$other", screenName("$other"))
+        }
+    }
+
+    @Test
     fun `nothing left is null`() {
         assertNull(screenParams(null))
         assertNull(screenParams(emptyMap<String, Any>()))

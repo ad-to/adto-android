@@ -4,9 +4,6 @@ import app.adto.AdtoConversion
 import app.adto.AdtoUser
 import java.util.UUID
 
-/** The longest screen name that the server stores. */
-private const val MAX_SCREEN_NAME = 200
-
 /** What makes an `identify` event the same as another one. */
 private val IDENTITY = listOf("customer_id", "name", "email", "phone", "gender", "sign_in_method")
 
@@ -98,7 +95,7 @@ internal class Telemetry(private val core: Core) : TelemetrySlot {
 
     override fun trackScreenView(name: String, params: Map<String, Any?>?) {
         if (core.denied) return
-        val screen = name.trim().take(MAX_SCREEN_NAME)
+        val screen = screenName(name)
         if (screen.isEmpty()) return log.debug { "A screen view is dropped: it has no name" }
         val metadata = given("previous_screen" to lastScreen, "params" to params)
         lastScreen = screen

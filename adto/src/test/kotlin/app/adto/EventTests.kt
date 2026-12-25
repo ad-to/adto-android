@@ -190,7 +190,7 @@ class EventTests {
     fun `the name of a screen is trimmed and cut to 200 characters`() {
         open()
         Adto.trackScreenView("  " + "x".repeat(300))
-        Adto.trackScreenView(" home\n")
+        Adto.trackScreenView("\ufeff home\n")
         flush()
         assertEquals(listOf("x".repeat(200), "home"), names())
         assertEquals("x".repeat(200), h.sentEvents.last().obj("metadata")!!["previous_screen"])
