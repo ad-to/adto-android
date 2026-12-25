@@ -41,13 +41,15 @@ Native, use [flutter_adto](https://github.com/ad-to/flutter_adto) or
   when it changes the answer, the install listeners get the new one.
 - `getAttributionData` gives the server's answer about the install at a later launch too. It asks by the
   device id, or by the install when the app does not let the SDK collect that. With collection off it
-  asks nothing.
+  asks nothing. It does not wait for the registration: until then it gives null, or the answer about an
+  earlier install on this phone. At the first launch use `Adto.addInstallListener`.
 - `Adto.diagnostics()` says what is set up wrongly: a start that failed, a key of the wrong environment,
   a package or link domain that is not as in the dashboard, and a link domain that Android has not
   verified. It sends nothing. It compares with the settings that the SDK last got from the server, and
   says so when there are none.
-- An app can have only one AdTo SDK: when another one, such as the Flutter SDK, has started first, this
-  one does not start and says so.
+- An app can have only one AdTo SDK: when another one has left its mark first, this one does not start and
+  says so. The published Flutter and React Native SDKs do not leave that mark yet, so do not add this
+  SDK to an app that has one of them.
 - The app's settings are read from the server at the first screen and kept on the phone. Events that the
   Flutter SDK stored and did not send are sent.
 - What a request needs, inside the library: signing, one more try when the phone's clock is wrong, and

@@ -87,7 +87,7 @@ public object Adto {
     /**
      * Records a custom event. [data] may hold strings, numbers, booleans, dates,
      * enums, lists and maps; anything else is left out. It is copied before
-     * this returns.
+     * this returns. An event whose data is too large is not sent at all.
      */
     @JvmStatic
     @JvmOverloads
@@ -220,6 +220,10 @@ public object Adto {
      * knows no install. While collection is off the server is not asked, so it is
      * null unless this process has the answer already. Needs no screen.
      *
+     * It does not wait for the registration: until the install is registered this is
+     * null, or the answer about an earlier install on this phone. At the first launch
+     * use [addInstallListener] or [currentInstall].
+     *
      * Fails with an [AdtoError] when the server cannot be reached, refuses, or gives
      * an answer that cannot be read, and when the SDK has not started.
      */
@@ -231,6 +235,10 @@ public object Adto {
      * The install's attribution, from memory or the server. Null if the server
      * knows no install. While collection is off the server is not asked, so it is
      * null unless this process has the answer already. Needs no screen.
+     *
+     * It does not wait for the registration: until the install is registered this is
+     * null, or the answer about an earlier install on this phone. At the first launch
+     * use [addInstallListener] or [currentInstall].
      *
      * Fails with an [AdtoError] when the server cannot be reached, refuses, or gives
      * an answer that cannot be read, and when the SDK has not started.

@@ -39,7 +39,7 @@ internal class InstallRegistrar(private val core: Core) : InstallSlot {
     override var registeredThisProcess = false
         private set
 
-    /** Whether what is saved counts for this phone: a try has looked, or an earlier look could compare the two. */
+    /** Whether what is saved is surely of this phone: a look could compare the two, or this process registered it. */
     private var isLookedAt = false
 
     /** Null until [isLookedAt]: the file can have come here from another phone. */
@@ -118,7 +118,6 @@ internal class InstallRegistrar(private val core: Core) : InstallSlot {
         val decision = core.line.run {
             if (!core.canSend(generation)) return@run null
             look(installedAt)
-            isLookedAt = true
             saved.begin(installedAt)
         }
         val state = when (decision) {
@@ -176,6 +175,7 @@ internal class InstallRegistrar(private val core: Core) : InstallSlot {
     /** The server has the install, also when the user said no meanwhile: it must not be registered again after the next yes. */
     private fun registered(end: End.Registered, goesOn: Boolean, generation: Int) {
         registeredThisProcess = true
+        isLookedAt = true
         val outcome = RegisteredInstall(end.install, end.referrer)
         // Its own file first: from that one the next start can fill the other. The app hears of it when both are saved.
         saved.update {
@@ -225,9 +225,7 @@ internal class InstallRegistrar(private val core: Core) : InstallSlot {
             // A no changes nothing that is saved.
             if (!core.enabled) return@run false
             val state = look(installedAt) ?: return@run false
-            // The file says which install it is about, and the phone does not say whether that is this one.
-            if (installedAt == null && state.firstInstallTime != null) return@run false
-            isLookedAt = true
+            if (!isLookedAt) return@run false
             if (registeredThisProcess || !saved.isSettled) return@run false
             // Its own file is written first, so where the two differ it has the newer id.
             state.installId?.let(core.state::setInstallId)
@@ -239,6 +237,8 @@ internal class InstallRegistrar(private val core: Core) : InstallSlot {
     private fun look(installedAt: Long?): InstallState? {
         val state = saved.load(installedAt)
         if (saved.isForeign) core.state.setInstallId(null)
+        // Else the file says which install it is about, and the phone does not say whether that is this one.
+        if (installedAt != null || state?.firstInstallTime == null) isLookedAt = true
         return state
     }
 

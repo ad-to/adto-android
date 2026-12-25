@@ -68,10 +68,13 @@ class ConsentQueueTests {
         Adto.trackEvent("x")
         flush()
         assertFalse("\"x\"" in stored)
-        h.transport.answer = { FakeTransport.Answer(200, "<html>", fromServer = false) }
-        Adto.trackEvent("x")
-        flush()
-        assertTrue("\"x\"" in stored)
+        for (page in listOf("<html>", """{"ok":true}""")) {
+            h.transport.answer = { FakeTransport.Answer(200, page, fromServer = false) }
+            Adto.trackEvent("x")
+            flush()
+            assertTrue(page, "\"x\"" in stored)
+            h.onLine { it.events.clear() }
+        }
     }
 
     @Test

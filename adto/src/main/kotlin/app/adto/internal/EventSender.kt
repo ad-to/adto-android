@@ -36,7 +36,7 @@ internal class EventSender(private val core: Core) {
             },
         )
         val answer = try {
-            core.api.report(request, generation) ?: return BatchOutcome.KEEP
+            core.api.report(request, generation)?.fromAdto(request) ?: return BatchOutcome.KEEP
         } catch (e: AdtoError) {
             core.parts.log.debug { "The events were not sent: ${e.forLog}" }
             val status = e.statusCode

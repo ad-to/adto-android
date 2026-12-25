@@ -48,5 +48,6 @@ phone or against the live AdTo server.
 - `getAttributionData`: the server's answer about the install, from memory or asked for again.
 - `diagnostics()`: what is wrong with the start, the key, the package and the link domains. It sends
   nothing.
-- A second AdTo SDK in the same app does not start, and says so in the log and in `diagnostics()`.
+- A second AdTo SDK in the same app does not start, and says so in the log and in `diagnostics()`. The
+  published Flutter and React Native SDKs are not recognised yet.
 - The `INTERNET` permission in the library's manifest.

@@ -91,9 +91,10 @@ folder, or its path in `FLUTTER_ADTO_REPO`.
   names it. When the server says that the link is not live (404 or 410), events name the newest open before
   it that was not refused. An answer without `x-request-id` is not from AdTo and says nothing about a link.
 - **No report names the install of another phone.** A backup brings the SDK's files along. So
-  `InstallSlot.installId` is null until the file of the install was compared with this phone. A late claim goes
-  only to that id. `Core.installId` can also be one that `getAttributionData` learned: that is kept only when
-  nobody will register this install any more (`isSettled`), and only events name it.
+  `InstallSlot.installId` is null until the file of the install was compared with this phone, also after a try
+  when the phone did not say when it got the app. A late claim and the open of a link name only that id.
+  `Core.installId` is what events name. It can also be one that nobody could compare, or one that
+  `getAttributionData` learned: that is kept only when nobody will register this install any more (`isSettled`).
 - **The app's calls about links** (`LinkApi`) are not reports: they need no screen and no consent, and a no
   does not stop them. The data of a link is never cut. `createLink` fails when the request is over 1 MB, when more
   than 32 maps and lists are inside each other, when one of them throws while it is read, or when they have far
