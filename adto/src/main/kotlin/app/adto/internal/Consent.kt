@@ -88,6 +88,7 @@ internal class Consent(private val core: Core) {
         // Before anything is cleared: a process that ends in between has to know at its next start.
         val saved = attempt { state.deny() }
         attempt { core.install.collectionOff() }
+        attempt { core.claims.collectionOff() }
         attempt { core.links.collectionOff() }
         attempt { core.telemetry.collectionOff() }
         val cleared = attempt { core.events.clear() }

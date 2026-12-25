@@ -89,6 +89,8 @@ internal interface ClaimsSlot {
 
     /** At the first screen of a process that did not register the install itself. */
     fun lateClaimAtStart(generation: Int)
+
+    fun collectionOff()
 }
 
 internal enum class LinkSource {

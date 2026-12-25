@@ -269,7 +269,7 @@ class SettingsTests {
         h.settle()
         hold.release()
         h.advance(10_000)
-        assertEquals(listOf("install off", "links off", "telemetry off"), slots.calls)
+        assertEquals(listOf("install off", "claims off", "links off", "telemetry off"), slots.calls)
         assertNull(current)
     }
 
@@ -314,9 +314,9 @@ class SettingsTests {
         open()
         Adto.setEnabled(false, null)
         h.settle()
-        assertEquals(listOf("install off", "links off", "telemetry off", "links ready"), slots.calls)
+        assertEquals(listOf("install off", "claims off", "links off", "telemetry off", "links ready"), slots.calls)
         h.advance(10_000)
-        assertEquals(4, slots.calls.size)
+        assertEquals(5, slots.calls.size)
         assertNull(current)
     }
 

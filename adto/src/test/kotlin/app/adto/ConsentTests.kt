@@ -6,6 +6,7 @@ import app.adto.internal.ApiRequest
 import app.adto.internal.Cause
 import app.adto.internal.Core
 import app.adto.internal.LinkSource
+import app.adto.internal.NoClaims
 import app.adto.internal.NoInstall
 import app.adto.internal.NoLinks
 import app.adto.internal.NoTelemetry
@@ -184,6 +185,14 @@ class ConsentTests {
                     override fun collectionOff() = error("install")
                 }
             },
+            claims = {
+                object : NoClaims() {
+                    override fun collectionOff() {
+                        steps += "claims off"
+                        error("claims")
+                    }
+                }
+            },
             links = {
                 object : NoLinks() {
                     override fun collectionOff() {
@@ -207,7 +216,7 @@ class ConsentTests {
         val call = h.setEnabled(false)
         h.settle()
         assertEquals("Could not save the collection opt-out", call.error?.message)
-        assertEquals(listOf("links off", "telemetry off"), steps)
+        assertEquals(listOf("claims off", "links off", "telemetry off"), steps)
         assertNull(h.storage.text(StateFile.EVENT_QUEUE))
         assertEquals("{}", h.storage.text(StateFile.LOGOUT))
     }
@@ -219,10 +228,10 @@ class ConsentTests {
         launch()
         assertEquals(emptyList<String>(), slots.calls)
         setEnabled(false)
-        assertEquals(listOf("install off", "links off", "telemetry off", "links ready"), slots.calls)
+        assertEquals(listOf("install off", "claims off", "links off", "telemetry off", "links ready"), slots.calls)
         settings.release()
         h.advance(5000)
-        assertEquals(4, slots.calls.size)
+        assertEquals(5, slots.calls.size)
     }
 
     // --- a yes ---

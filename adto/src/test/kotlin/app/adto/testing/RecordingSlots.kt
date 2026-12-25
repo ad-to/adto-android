@@ -14,6 +14,7 @@ import app.adto.AdtoUser
 import app.adto.internal.Cause
 import app.adto.internal.LinkSource
 import app.adto.internal.Listeners
+import app.adto.internal.NoClaims
 import app.adto.internal.NoInstall
 import app.adto.internal.NoLinkEntry
 import app.adto.internal.NoLinks
@@ -40,6 +41,11 @@ internal class RecordingSlots {
                 override fun collectionOn(cause: Cause) = record("install on $cause")
                 override fun collectionOff() = record("install off")
                 override fun foreground() = record("install foreground")
+            }
+        },
+        claims = {
+            object : NoClaims() {
+                override fun collectionOff() = record("claims off")
             }
         },
         links = {

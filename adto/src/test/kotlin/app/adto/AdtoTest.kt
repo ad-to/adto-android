@@ -138,7 +138,7 @@ class AdtoTest {
         h.settle()
         assertTrue("${call.error}", call.error is CancellationException)
         assertFalse(h.now { Adto.isEnabled() })
-        assertEquals(listOf("install off", "links off", "telemetry off"), slots.calls)
+        assertEquals(listOf("install off", "claims off", "links off", "telemetry off"), slots.calls)
     }
 
     @Test
@@ -185,7 +185,7 @@ class AdtoTest {
         Adto.setEnabled(false, null)
         Adto.setEnabled(true, null)
         h.settle()
-        assertEquals(listOf("install off", "links off", "telemetry off", "install on YES", "links on YES"), slots.calls)
+        assertEquals(listOf("install off", "claims off", "links off", "telemetry off", "install on YES", "links on YES"), slots.calls)
     }
 
     @Test
