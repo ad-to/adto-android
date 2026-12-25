@@ -54,15 +54,21 @@ internal class LateClaims(private val core: Core) : ClaimsSlot {
 
     override fun lateClaimAtStart(generation: Int) {
         val state = saved?.current ?: return
+        // Without it no claim can leave.
+        if (core.installId == null) return
         if (state.status != InstallStatus.TRACKED || state.referrerClaimed || state.referrerLaunches >= MOST_LATER_READS) return
         // Before the read: one that takes the app down must not do it at every start.
         saved?.update { it.copy(referrerLaunches = it.referrerLaunches + 1) }
         claimWhenRead(read(core.config.installReferrerTimeoutMs, generation), generation)
     }
 
-    /** The reads end with the other waits. One that is stuck does not, and the next yes has to ask again. */
+    /**
+     * The reads end with the other waits. One that is stuck does not, and the next
+     * yes has to ask again. What was read before is not claimed after it.
+     */
     override fun collectionOff() {
         lastRead = null
+        late = null
     }
 
     // --- the stores ---

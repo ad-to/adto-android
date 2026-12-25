@@ -308,6 +308,18 @@ class ReferrerTests {
     }
 
     @Test
+    fun `a file that lost its id counts nothing and asks no store`() {
+        h.registeredEarlier()
+        h.storage.put(StateFile.INSTALL, h.storage.text(StateFile.INSTALL)!!.replace(""""install_id":"$INSTALL_ID",""", ""))
+        h.stores(hasAd)
+        h.open()
+        repeat(3) { h.reopen() }
+        assertEquals("tracked", h.savedInstall!!["status"])
+        assertEquals(0, h.storeReads)
+        assertEquals(0L, h.savedInstall!!["referrer_launches"])
+    }
+
+    @Test
     fun `a referrer that Play gives only later is claimed once, while the installer keeps failing`() {
         h.stores(failed, installerFailed)
         h.open()

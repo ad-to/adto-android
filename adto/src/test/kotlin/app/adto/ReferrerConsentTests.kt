@@ -169,6 +169,27 @@ class ReferrerConsentTests {
     }
 
     @Test
+    fun `what was read before a no, for a try that failed, is not claimed after the next yes`() {
+        val h = installHarness()
+        h.device.referrers += play
+        h.device.delays["storeReferrers"] = 7000
+        h.transport.answer(INSTALLS, 503, "{}")
+        h.open()
+        h.advance(7000)
+        assertEquals("it left without the store's answer", setOf(null), h.installs.map { it["install_referrer"] }.toSet())
+        h.answer(false)
+
+        h.device.delays.clear()
+        h.device.referrers += Store.GOOGLE_PLAY to StoreReferrer(ReferrerStatus.ERROR)
+        h.transport.answer(INSTALLS, Fixtures.wire("install-verdict-organic"))
+        h.answer(true)
+        h.advance(60_000)
+        assertEquals("tracked", h.savedInstall!!["status"])
+        assertEquals("error", h.installs.last()["referrer_status"])
+        assertEquals(0, h.claims.size)
+    }
+
+    @Test
     fun `a no at any step after a replayed registration leaves its referrer to one claim`() {
         val claimedAt = mutableSetOf<String>()
         for (steps in 0..60) {
