@@ -59,9 +59,11 @@ internal class Telemetry(private val core: Core) : TelemetrySlot {
         // left out then while the event waits for the choice, but not after a logout. After a yes it is stored once more:
         // the one that waits may be too old to be sent.
         val waits = !core.enabled && state.customerId == user.customerId && isLastQueued(event)
-        // Stored before the key: a process that ends in between sends it twice, and not never.
+        // Three steps, as the process may end between any two. The customer comes first, so that no later event names the
+        // one before, and without a key. The event comes before its key: it is sent twice then, and not never.
+        if (state.customerId != user.customerId || state.lastIdentify != null) state.setCustomer(user.customerId, identifyKey = null)
         if (!waits) add(event)
-        state.setCustomer(user.customerId, identifyKey = key.takeIf { core.enabled && isLastQueued(event) })
+        if (core.enabled && isLastQueued(event)) state.setCustomer(user.customerId, identifyKey = key)
     }
 
     private fun isLastQueued(identify: Map<String, Any?>): Boolean {

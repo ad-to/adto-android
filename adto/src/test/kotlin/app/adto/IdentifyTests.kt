@@ -198,24 +198,47 @@ class IdentifyTests {
         assertEquals("Ada", identifies().single()["name"])
     }
 
-    @Test
-    fun `whenever the process ends in it, the next start sends it`() {
-        val cuts = listOf("write EVENT_QUEUE", "write SDK_STATE")
-        for (cut in cuts) {
+    /** The process ends in each write of [call], and [then] runs after a new start with the number of the write. */
+    private fun cutEachWrite(count: Int, config: AdtoConfig = Harness.config().build(), before: () -> Unit, call: () -> Unit, then: (Int) -> Unit) {
+        for (write in 1..count) {
             h = newHarness()
-            open()
-            h.storage.cutAt = cut
-            identify("cust-1", name = "Ada")
+            open(config)
+            before()
             h.settle()
-            openAgain()
-            identify("cust-1", name = "Ada")
+            val done = h.storage.operations
+            h.storage.cutOperation = done + write
+            call()
+            h.settle()
+            assertTrue("there is a write $write", h.storage.operations >= done + write)
+            openAgain(config)
+            then(write)
+        }
+    }
+
+    @Test
+    fun `whenever the process ends in it, no later event names the customer before, and a repeat sends it`() {
+        cutEachWrite(3, before = { identify("A") }, call = { identify("B", name = "Ada") }) { write ->
+            Adto.trackEvent("later")
             flush()
-            assertTrue(cut, identifies().size in 1..2)
-            assertEquals(cut, setOf("Ada"), identifies().map { it["name"] }.toSet())
+            // Cut in the first write, the call never happened.
+            assertEquals("write $write", if (write == 1) "A" else "B", h.sentEvents.last()["customer_id"])
+            identify("B", name = "Ada")
+            flush()
+            assertTrue("write $write", identifies().count { it["customer_id"] == "B" } in 1..2)
             val before = identifies().size
-            identify("cust-1", name = "Ada")
+            identify("B", name = "Ada")
             flush()
-            assertEquals(cut, before, identifies().size)
+            assertEquals("write $write", before, identifies().size)
+        }
+    }
+
+    @Test
+    fun `whenever the process ends in a change of the values, a change back is sent`() {
+        cutEachWrite(3, before = { identify("A", name = "old") }, call = { identify("A", name = "new") }) { write ->
+            identify("A", name = "old")
+            flush()
+            assertEquals("write $write", "old", identifies().lastOrNull()?.get("name") ?: "old")
+            if (write > 1) assertTrue("write $write", identifies().isNotEmpty())
         }
     }
 
@@ -293,17 +316,13 @@ class IdentifyTests {
     }
 
     @Test
-    fun `without a choice only the customer of the last event counts, also when the process ended in it`() {
-        open(noChoice)
-        identify("A")
-        h.settle()
-        h.storage.cutAt = "write SDK_STATE"
-        identify("B")
-        h.settle()
-        openAgain(noChoice)
-        identify("A")
-        h.settle()
-        assertEquals(listOf("A", "B", "A"), h.storedEvents.map { it["customer_id"] })
+    fun `without a choice the last customer counts, also when the process ended in the call`() {
+        cutEachWrite(2, noChoice, before = { identify("A") }, call = { identify("B") }) { write ->
+            identify("A")
+            Adto.trackEvent("later")
+            h.settle()
+            assertEquals("write $write", if (write == 1) listOf("A", "A") else listOf("A", "A", "A"), h.storedEvents.map { it["customer_id"] })
+        }
     }
 
     @Test
