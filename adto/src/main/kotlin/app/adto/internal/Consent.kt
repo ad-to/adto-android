@@ -32,14 +32,15 @@ internal class Consent(private val core: Core) {
     /**
      * What the last opt-out could not do. Events from before it may still be on
      * the disk, so no yes counts until an opt-out has gone through: another one
-     * of the app, or this one at the next return to it.
+     * of the app, or this one at the first screen or the next return.
      */
     private var unfinished: String? = null
 
     /**
      * The app said yes while the saved choice was unknown. What is read after
      * that counts no more. The choice stays unknown when the events from before
-     * could not be deleted; then the next return does this yes again.
+     * could not be deleted; then the first screen or the next return does this
+     * yes again.
      */
     private var answered = false
 
@@ -119,7 +120,7 @@ internal class Consent(private val core: Core) {
         reply.end(null)
     }
 
-    /** False, with nothing changed, when events from before are still on the disk. */
+    /** False when events from before are still on the disk. Then the choice stays unknown, and none of them is sent. */
     private fun optIn(): Boolean {
         if (state.unreadable) {
             // It may have been a no, so nothing from before this answer is sent. Deleted first: a process
