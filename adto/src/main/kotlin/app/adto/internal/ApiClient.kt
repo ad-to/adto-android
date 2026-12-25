@@ -29,7 +29,13 @@ internal class ApiAnswer(
 )
 
 /** Every request to AdTo: signed on the line, sent beside it. Called from jobs. */
-internal class ApiClient(private val line: Line, private val config: AdtoConfig, private val transport: HttpTransport, private val clock: Clock) {
+internal class ApiClient(
+    private val line: Line,
+    private val config: AdtoConfig,
+    private val transport: HttpTransport,
+    private val clock: Clock,
+    private val sdkIdentity: String,
+) {
     /**
      * Sends one of the SDK's own requests, for work that began under
      * [generation]. Null when an opt-out came first: then nothing (more) was
@@ -91,7 +97,7 @@ internal class ApiClient(private val line: Line, private val config: AdtoConfig,
         add("User-Agent" to SDK_IDENTITY)
         if (!request.signed) return@buildList
         add("Authorization" to "Bearer ${config.apiKey}")
-        add("x-adto-sdk" to SDK_IDENTITY)
+        add("x-adto-sdk" to sdkIdentity)
         addAll(signatureHeaders(config.apiKey, body ?: ByteArray(0), nowMs))
     }
 

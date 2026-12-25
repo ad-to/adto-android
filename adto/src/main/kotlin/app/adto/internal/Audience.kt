@@ -49,6 +49,9 @@ internal class Listeners<T>(
 
     operator fun contains(listener: Listener<T>): Boolean = listener in all
 
+    /** Those who listen now. */
+    val now: List<Listener<T>> get() = all.toList()
+
     /** On the line: [value] to everybody. */
     fun tell(value: T) {
         for (listener in all) listener.tell(value)

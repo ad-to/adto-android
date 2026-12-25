@@ -272,7 +272,7 @@ class AdtoTest {
         Adto.addLinkClickListener { }
         val collector = h.call { Adto.linkClicks.first() }
         h.settle()
-        assertEquals("the first one was there before the start", listOf("listenerAdded", "listenerAdded"), slots.calls)
+        assertEquals("also of the one from before the start", List(3) { "listenerAdded" }, slots.calls)
         onLine { it.linkListeners.tell(slots.click) }
         assertEquals(slots.click, collector.result)
     }

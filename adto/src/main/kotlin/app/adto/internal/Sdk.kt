@@ -1,5 +1,6 @@
 package app.adto.internal
 
+import android.app.Application
 import android.content.Context
 import app.adto.AdtoCallback
 import app.adto.AdtoConfig
@@ -31,8 +32,15 @@ internal class Sdk(
     @Volatile
     private var running: Running? = null
 
-    /** Never throws: this runs in the app's own start. */
-    fun initialize(context: Context, config: AdtoConfig) {
+    /** What the app's screens do. For tests: Android itself calls it in an app. */
+    var appStarts: AppStarts? = null
+        private set
+
+    /**
+     * Never throws: this runs in the app's own start. [sdkIdentity] is for an SDK
+     * on top of this one, which names itself to the server as `name/version`.
+     */
+    fun initialize(context: Context, config: AdtoConfig, sdkIdentity: String = SDK_IDENTITY) {
         try {
             if (config.apiKey.isBlank()) {
                 startErrors.add("The API key is empty. AdTo did not start.")
@@ -52,12 +60,29 @@ internal class Sdk(
                 return
             }
             val line = DispatcherLine(parts.lineDispatcher, parts.log) {
-                Core(it, config, parts, audience, startErrors)
+                Core(it, config, parts, audience, startErrors, sdkIdentity).also { core -> core.consent.begin() }
             }
-            running = Running(line, parts, parts.wiring.linkEntry(line, parts))
+            val linkEntry = parts.wiring.linkEntry(line, parts)
+            running = Running(line, parts, linkEntry)
+            // Makes the core, which reads the saved choice, unless a call of another thread came first and did.
+            val listeners = audience.links.now
+            line.post { it.begin(listeners) }
+            watchScreens(context, AppStarts(line, parts.device, linkEntry, parts.log))
         } catch (e: Throwable) {
             started.set(false)
             startErrors.add("AdTo did not start: $e")
+        }
+    }
+
+    /** On the calling thread: the next screen may be the first one. */
+    private fun watchScreens(context: Context, starts: AppStarts) {
+        // An application object that is still being made has no other above it.
+        try {
+            starts.watch((context.applicationContext ?: context) as Application)
+            appStarts = starts
+        } catch (e: Throwable) {
+            log.debug { "$e" }
+            startErrors.add("AdTo cannot see the app's screens, so it registers no install. Call Adto.initialize with the application.")
         }
     }
 
