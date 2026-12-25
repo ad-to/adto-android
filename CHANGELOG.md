@@ -39,6 +39,6 @@ The first version will be 1.0.0-beta.1. Nothing is published yet.
   `handleUrl` give them to the app, in the order they came, with what AdTo knows about them.
 - The reports of those links, as in the Flutter SDK: a click and an open, or only an open for a link inside
   the app. Later events name the last link that is live.
-- `createLink`, `createReferralLink` and `resolveLink`. A link whose data is too large is an error: no part
-  of it is left out.
+- `createLink`, `createReferralLink` and `resolveLink`. A link whose data is too large or cannot be read is
+  an error: no part of it is left out.
 - The `INTERNET` permission in the library's manifest.

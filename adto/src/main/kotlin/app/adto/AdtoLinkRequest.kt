@@ -74,7 +74,7 @@ public class AdtoLinkRequest private constructor(builder: Builder) {
             hasBadMetadata = value != null && metadata == null
         }
 
-        /** The app the link belongs to. Default: the account's first app. */
+        /** The app the link belongs to. Default: this app, or the account's first one when AdTo does not know this app. */
         public fun appId(value: String?): Builder = apply { appId = value }
 
         /** The route to open in the iOS app, such as `products/42`. */

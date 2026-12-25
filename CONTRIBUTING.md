@@ -87,9 +87,10 @@ folder, or its path in `FLUTTER_ADTO_REPO`.
 - **No report names the install of another phone.** A backup brings the SDK's files along. So
   `InstallSlot.installId` is null until the file of the install was compared with this phone.
 - **The app's calls about links** (`LinkApi`) are not reports: they need no screen and no consent, and a no
-  does not stop them. The data of a link is never cut. `createLink` fails when the request is over 1 MB, or when
-  more than 32 maps and lists are inside each other. Only a value that JSON does not have is left out. A new
-  link names this app (`package_name` and `platform`), because an account can have several.
+  does not stop them. The data of a link is never cut. `createLink` fails when the request is over 1 MB, when more
+  than 32 maps and lists are inside each other, or when one of them throws while it is read. Only a value that
+  JSON does not have, and one whose key is not text, a number or a boolean, is left out. A new link names
+  this app (`package_name` and `platform`), because an account can have several.
 - **Customers and events** (`Telemetry`). An event is complete when it is stored, with the customer, the
   last link and the session of that moment. `identify` saves the customer, then its event, then the values
   that a repeat is compared with. So a process that ends in between names nobody wrongly, and sends the
