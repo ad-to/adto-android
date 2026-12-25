@@ -2,8 +2,12 @@ package app.adto
 
 import app.adto.internal.SDK_IDENTITY
 import app.adto.internal.SDK_MARK
+import app.adto.internal.otherSdk
 import app.adto.testing.Harness
 import app.adto.testing.installHarness
+import java.util.concurrent.Callable
+import java.util.concurrent.CyclicBarrier
+import java.util.concurrent.Executors
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -52,6 +56,27 @@ class SdkMarkTests {
         assertEquals("the files are the other one's", 0, h.storage.operations)
         assertEquals(emptyList<String>(), h.transport.paths)
         assertEquals("flutter_adto/1.6.0", mark)
+    }
+
+    @Test
+    fun `of two that start at the same moment only one finds no mark`() {
+        val names = listOf("one_adto/1", "two_adto/1")
+        val together = CyclicBarrier(names.size)
+        val threads = Executors.newFixedThreadPool(names.size)
+        try {
+            repeat(20_000) { round ->
+                System.clearProperty(SDK_MARK)
+                val found = names.map { name ->
+                    threads.submit(Callable {
+                        together.await()
+                        otherSdk(name)
+                    })
+                }.map { it.get() }
+                assertEquals("round $round", listOf(null, mark), found.sortedBy { it != null })
+            }
+        } finally {
+            threads.shutdownNow()
+        }
     }
 
     @Test
