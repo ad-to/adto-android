@@ -124,7 +124,9 @@ class EventMetadataTest {
         val maps = (1..22).fold(counted as Any) { map, _ -> mapOf("a" to map, "b" to map, "c" to throwing) }
         // One list that is too long, read again and again.
         val tooLong = Iterable { reads++; List(20_000) { 1 }.iterator() }
-        for (data in listOf(lists, maps, List(16_000) { tooLong })) {
+        // One map without a key that can be sent, read again and again. Nothing in it throws.
+        val noKeys = (1..1000).associateBy { Opaque() }
+        for (data in listOf(lists, maps, List(16_000) { tooLong }, List(8_000) { noKeys })) {
             reads = 0
             assertSame(TOO_MUCH_DATA, eventMetadata(mapOf("ok" to 1, "x" to data)))
             assertTrue("$reads", reads < 1_000_000)
