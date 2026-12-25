@@ -39,4 +39,8 @@ The first version will be 1.0.0-beta.1. Nothing is published yet.
 - The links that open the app: `linkClicks`, `addLinkClickListener`, `getInitialLink`, `onNewIntent` and
   `handleUrl` give them to the app, in the order they came. They are not reported yet, and come
   without what AdTo knows about them.
+- `getAttributionData`: the server's answer about the install, from memory or asked for again.
+- `diagnostics()`: what is wrong with the start, the key, the package and the link domains. It sends
+  nothing.
+- A second AdTo SDK in the same app does not start, and says so in the log and in `diagnostics()`.
 - The `INTERNET` permission in the library's manifest.

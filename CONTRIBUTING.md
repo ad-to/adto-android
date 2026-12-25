@@ -83,6 +83,12 @@ folder, or its path in `FLUTTER_ADTO_REPO`.
   last link and the session of that moment. `identify` saves the customer, then its event, then the values
   that a repeat is compared with. So a process that ends in between names nobody wrongly, and sends the
   event twice and not never. A logout forgets the customer before it sends.
+- **What the app asks about** (`Reports`). `AttributionRead` asks the server about the install, and
+  `Diagnostics` compares the app with the settings from the server. `diagnostics()` sends nothing. Its
+  answer goes to the app alone, so it can name a package and a link domain; the log cannot.
+- **One AdTo SDK in an app** (`SdkMark.kt`). The first one leaves its name in the system property
+  `app.adto.sdk`, and any other finds it there and does not start. An SDK on top of this one starts it with
+  its own name (`Sdk.initialize`), and leaves no other.
 - **Slots** (`Slots.kt`) are the parts that `Core` calls without knowing their code. `Wiring` says
   which code fills each one.
 - **Seams** (`Seams.kt` and `Device`) are the way to the network, the clock, the disk and the phone. No
@@ -99,10 +105,12 @@ folder, or its path in `FLUTTER_ADTO_REPO`.
 - **Kotlin level 2.2 and Java 11** are promises to the apps that use the SDK. Raising one is a
   breaking change.
 - **Names on the phone.** The state folder and its files keep their names forever. A changed name
-  loses the install state of every app already out there.
+  loses the install state of every app already out there. The property `app.adto.sdk` stays too: by it one
+  SDK finds another.
 - **Never break the app.** A read that fails answers with nothing, and nothing blocks the main thread.
   Java can give null where the type says it cannot, and nothing checks it (`-Xno-param-assertions`): a
-  public function that needs the value asks `orNull` first, and `JavaNullTest` calls it with null.
+  public function that needs the value asks `orNull` first, and `JavaNullTest` calls it with null. A call
+  with a callback is answered once, on the main thread, whatever happens: `JavaAnswersTest`.
 - **Versions** are in `gradle/libs.versions.toml`, the SDK's own is in `gradle.properties`. Actions are
   pinned by commit.
 - A bug fix starts with a test that fails without it.

@@ -15,8 +15,7 @@ React Native, use [flutter_adto](https://github.com/ad-to/flutter_adto) or
 
 - The public API, `app.adto.Adto`, from Kotlin and from Java: every call can be made from any thread
   and is handled in order. In Java, a call that gives nothing back takes an `AdtoCompletion`, and the
-  others take an `AdtoCallback`. `Adto.diagnostics()` says why the SDK did not start. The calls that ask
-  the server about a link or an attribution do nothing yet: they answer with nothing, or fail with
+  others take an `AdtoCallback`. The calls that make or read a link do nothing yet: they fail with
   "This version cannot do that yet".
 - The links that open the app reach it, in the order they came: through `linkClicks`,
   `addLinkClickListener` and `getInitialLink`, and `handleUrl` for a link inside the app. A link that
@@ -35,6 +34,15 @@ React Native, use [flutter_adto](https://github.com/ad-to/flutter_adto) or
   forgets the customer.
 - The install is registered once, at the first screen. It is tried again when that fails, also after a
   restart, and the app gets the answer through `Adto.addInstallListener` and `Adto.currentInstall`.
+- `getAttributionData` gives the server's answer about the install at a later launch too. It asks by the
+  device id, or by the install when the app does not let the SDK collect that. With collection off it
+  asks nothing.
+- `Adto.diagnostics()` says what is set up wrongly: a start that failed, a key of the wrong environment,
+  a package or link domain that is not as in the dashboard, and a link domain that Android has not
+  verified. It sends nothing. It compares with the settings that the SDK last got from the server, and
+  says so when there are none yet.
+- An app can have only one AdTo SDK: when another one, such as the Flutter SDK, has started first, this
+  one does not start and says so.
 - The app's settings are read from the server at the first screen and kept on the phone. Events that the
   Flutter SDK stored and did not send are sent.
 - What a request needs, inside the library: signing, one more try when the phone's clock is wrong, and
