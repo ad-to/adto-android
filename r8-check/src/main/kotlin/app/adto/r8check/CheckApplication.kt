@@ -1,14 +1,13 @@
 package app.adto.r8check
 
 import android.app.Application
-import app.adto.core.AdtoDevice
-import java.util.concurrent.Executors
-import kotlin.concurrent.thread
+import app.adto.Adto
+import app.adto.AdtoConfig
 
-/** Uses the referrer readers, so R8 treats them as code the app needs. */
+/** Starts the SDK, so R8 treats the referrer readers as code the app needs. */
 class CheckApplication : Application() {
     override fun onCreate() {
         super.onCreate()
-        thread { AdtoDevice.installReferrers(this, Executors.newCachedThreadPool(), null, null) }
+        Adto.initialize(this, AdtoConfig.Builder("check").build())
     }
 }

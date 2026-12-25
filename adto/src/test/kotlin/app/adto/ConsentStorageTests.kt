@@ -884,7 +884,7 @@ class ConsentStorageTests {
     }
 
     @Test
-    fun `a folder that is not known is no "nothing saved"`() {
+    fun `a folder that is not known does not read as nothing saved`() {
         realFolder("""{"enabled":false,"customer_id":"old"}""")
         launch()
         assertTrue(unreadable)
