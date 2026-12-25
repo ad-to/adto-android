@@ -55,46 +55,28 @@ class BehaviourCasesTest {
             install-offline-retry install-offline-foreground install-refused-keeps-waiting install-retry-after
             install-400-next-launch install-app-closed install-given-up-after-14-days install-13-days-tried-again
             ping-once-a-day ping-not-taken ping-server-day
+            consent-no-while-batch-waits early-events early-calls-same-turn install-lost-by-server
+            event-waits-for-the-install background-first-start background-start-then-closed background-start-installed
         """,
         "the registration of the install, and what the stores know about it" to """
             consent-no-and-yes-during-referrer-read referrer-with-the-install referrer-click-beats-none
             referrer-sent-then-click referrer-five-later-reads referrer-late-first-one referrer-after-the-install
             referrer-claim-offline referrer-replayed-registration
         """,
-        "the registration of the install, and customers and events" to """
-            consent-no-while-batch-waits early-events early-calls-same-turn install-lost-by-server
-            event-waits-for-the-install background-first-start background-start-then-closed background-start-installed
-        """,
-        "customers and events" to """
-            consent-no-clears-and-lasts consent-no-not-saved consent-unreadable-yes consent-unreadable-logout
-            install-lost-across-a-no identify-repeat identify-gender identify-unknown-method identify-logout
-            identify-before-consent identify-logout-not-awaited event-resend event-503-kept-400-dropped event-seven-days
-            event-twenty-at-once event-during-a-batch event-no-and-yes-during-a-batch event-amount-not-a-number
-            clock-learned clock-refused-batch clock-small-gap
-        """,
         "links and their reports" to """
             link-launch-delivered-twice link-waits-for-first-listener link-expires-after-60-seconds link-newest-waits
             link-delivered-in-order link-same-url-again link-slow-details link-parked-before-consent link-inside-the-app
-            link-read-by-the-app clock-refused-link
+            link-read-by-the-app clock-refused-link consent-no-then-yes event-names-the-last-open
         """,
         "links and their reports, and the registration of the install" to """
-            early-link early-initial-link link-does-not-hold-the-start
-        """,
-        "links and their reports, and customers and events" to """
-            consent-no-then-yes event-names-the-last-open
-        """,
-        "all of these parts" to """
-            consent-config-off-then-yes
+            early-link early-initial-link link-does-not-hold-the-start consent-config-off-then-yes
         """,
     ).flatMap { (needs, cases) -> ids(cases).map { it to needs } }.toMap()
 
     /** Of those that wait: they pass with [WorkingSlots] in the place of what is not built. */
     private val passWithTestSlots = ids(
         """
-            consent-no-clears-and-lasts consent-no-not-saved consent-unreadable-logout early-slow-settings
-            early-calls-same-turn install-lost-across-a-no identify-logout identify-logout-not-awaited event-resend
-            event-503-kept-400-dropped event-seven-days event-twenty-at-once event-during-a-batch
-            event-no-and-yes-during-a-batch event-waits-for-the-install clock-learned clock-refused-batch clock-small-gap
+            early-slow-settings early-calls-same-turn event-waits-for-the-install
         """,
     )
 
@@ -134,7 +116,7 @@ class BehaviourCasesTest {
     }
 
     @Test
-    fun `cases about consent, the queue and the clock pass with the smallest slots`() {
+    fun `cases about an early start pass with the smallest slots`() {
         assertEquals("built by now: take them off", emptySet<String>(), passWithTestSlots.toSet() - waiting.keys)
         val problems = file.cases.filter { it.id in passWithTestSlots }.mapNotNull { case -> run(case, WorkingSlots.wiring)?.let { "${case.id}: $it" } }
         assertEquals("", problems.joinToString("\n"))
