@@ -65,7 +65,9 @@ internal class AndroidDevice(
         // The shared read takes an empty list for "all of them".
         if (stores.isEmpty()) return emptyMap()
         val failed = stores.associateWith { StoreReferrer(ReferrerStatus.ERROR, error = "the read did not start") }
-        return read(failed) {
+        // Its deadline stops the stores one by one. An interrupt would only end its
+        // wait for the first one, whose reader would go on.
+        return read(failed, interrupt = false) {
             AdtoDevice.installReferrers(context, threads, timeoutMs, stores.map { it.wireName }).toStoreReferrers()
         }
     }
@@ -100,9 +102,13 @@ internal class AndroidDevice(
      * Run [block] on [threads]; [fallback] when it throws, or when the phone
      * has no thread left to run it. Not `withContext`: that one waits for the
      * block to end even after a timeout, and a stuck call to another app never
-     * does.
+     * does. A cancelled read is told so with an [interrupt].
      */
-    private suspend fun <T> read(fallback: T, block: () -> T): T = suspendCancellableCoroutine { waiting ->
+    private suspend fun <T> read(
+        fallback: T,
+        interrupt: Boolean = true,
+        block: () -> T,
+    ): T = suspendCancellableCoroutine { waiting ->
         try {
             val running = threads.submit {
                 waiting.resume(
@@ -113,7 +119,7 @@ internal class AndroidDevice(
                     },
                 )
             }
-            waiting.invokeOnCancellation { running.cancel(true) }
+            waiting.invokeOnCancellation { running.cancel(interrupt) }
         } catch (_: Throwable) {
             waiting.resume(fallback)
         }

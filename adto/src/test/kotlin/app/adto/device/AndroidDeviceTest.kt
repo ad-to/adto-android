@@ -16,6 +16,7 @@ import android.os.Looper
 import android.provider.Settings
 import app.adto.core.AdtoDevice
 import java.io.File
+import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
@@ -280,6 +281,27 @@ class AndroidDeviceTest {
         } finally {
             release.countDown()
         }
+    }
+
+    @Test
+    fun `a cancelled referrer read still stops its stores at its own deadline`() = runBlocking {
+        val release = CountDownLatch(1)
+        val end = CompletableFuture<String>()
+        val slow = AndroidDevice(
+            context {
+                try {
+                    release.await()
+                    end.complete("went on")
+                } catch (_: InterruptedException) {
+                    end.complete("interrupted")
+                }
+            },
+        )
+        assertNull(withTimeoutOrNull(50) { slow.storeReferrers(listOf(Store.VIVO)) })
+        // Time for an interrupt to arrive.
+        Thread.sleep(100)
+        release.countDown()
+        assertEquals("went on", end.get(5, TimeUnit.SECONDS))
     }
 
     @Test

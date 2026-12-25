@@ -28,6 +28,9 @@ internal interface Device {
      * One answer for each of [stores], after [timeoutMs] at the latest (held
      * between half a second and a minute). A store that has not answered by
      * then says [ReferrerStatus.TIMEOUT].
+     *
+     * A timeout around this call throws the answer away. To use what arrives
+     * later, start the read on its own and wait for it with a timeout.
      */
     suspend fun storeReferrers(
         stores: Collection<Store> = Store.entries,

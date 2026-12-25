@@ -21,6 +21,10 @@ android {
         minSdk = libs.versions.minSdk.get().toInt()
         // Go into the library: R8 uses them in the app's own build.
         consumerProguardFiles("consumer-rules.pro")
+        // What an app must compile with. Without this the plugin asks for our own
+        // compileSdk, and raising that one would break every app's build. 30 knows
+        // the <queries> in the manifest; nothing here needs more.
+        aarMetadata { minCompileSdk = 30 }
     }
 
     compileOptions {

@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Check what an app gets when it adds the library, as it would be published:
 # only the dependencies below, no advertising id permission, no content
-# provider, the R8 rules, and classes that Java 11 can read. Build it first:
+# provider, the R8 rules, classes that Java 11 can read, and a compileSdk of 30
+# or later. Build it first:
 #
 #   ./gradlew :adto:publishReleasePublicationToBuildFolderRepository && tool/check_package.sh
 set -euo pipefail
@@ -41,6 +42,9 @@ manifest="$(perl -0pe 's/<!--.*?-->//gs' "$work/AndroidManifest.xml")"
 # In <queries> a provider only names another app's.
 own_parts="$(perl -0pe 's/<queries>.*?<\/queries>//gs' <<<"$manifest")"
 ! grep -q '<provider' <<<"$own_parts" || problem "the manifest has a content provider"
+
+metadata="$work/META-INF/com/android/build/gradle/aar-metadata.properties"
+grep -qx 'minCompileSdk=30' "$metadata" || problem "an app needs another compileSdk than 30: $(grep minCompileSdk= "$metadata" || true)"
 
 cmp -s "$work/proguard.txt" "$here/adto/consumer-rules.pro" || problem "the R8 rules are not in the library"
 

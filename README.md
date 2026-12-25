@@ -21,6 +21,7 @@ Links, installs, events and consent are not there yet.
 
 - Android 7.0 (API 24) or later.
 - An app built with Kotlin 2.1 or later, or with Java 11 or later.
+- `compileSdk` 30 or later.
 
 It brings Kotlin coroutines and Google's install referrer library, and nothing else. It never asks
 for the advertising id permission and does not start by itself.
