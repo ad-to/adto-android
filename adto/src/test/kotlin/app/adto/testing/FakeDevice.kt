@@ -16,8 +16,12 @@ import app.adto.device.Store
 import app.adto.device.StoreReferrer
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 
 /** A phone whose every value a test can set, and whose every read it can [hold]. */
 internal class FakeDevice : Device {
@@ -52,10 +56,16 @@ internal class FakeDevice : Device {
     /** The stores of this phone. The others answer that they are not there. */
     val referrers = mutableMapOf<Store, StoreReferrer>()
 
+    /** Which stores were asked, and for how long, each time. */
+    val storesAsked = mutableListOf<Pair<Collection<Store>, Long>>()
+
     val startedActivities = mutableListOf<Activity>()
 
     /** The names of the suspending reads so far, in order. */
     val reads = mutableListOf<String>()
+
+    /** Those that ended because nobody waits for them any more. */
+    val cancelled = mutableListOf<String>()
     private val held = ConcurrentHashMap<String, CompletableDeferred<Unit>>()
 
     /** The suspending read called [name] answers only after [release]. */
@@ -70,13 +80,22 @@ internal class FakeDevice : Device {
     /** How long the suspending read of a name takes. */
     val delays = mutableMapOf<String, Long>()
 
+    /** The suspending reads that never end, not even when nobody waits for them any more. */
+    val stuck = mutableSetOf<String>()
+
     /** What the suspending read of a name throws. */
     val failures = mutableMapOf<String, Throwable>()
 
     private suspend fun <T> read(name: String, value: () -> T): T {
         reads += name
-        delays[name]?.let { delay(it) }
-        held[name]?.await()
+        try {
+            delays[name]?.let { delay(it) }
+            held[name]?.await()
+        } catch (e: CancellationException) {
+            cancelled += name
+            throw e
+        }
+        if (name in stuck) withContext(NonCancellable) { awaitCancellation() }
         failures[name]?.let { throw it }
         return value()
     }
@@ -98,8 +117,9 @@ internal class FakeDevice : Device {
     override suspend fun displaySettings() = read("displaySettings") { displaySettingsValue }
     override suspend fun connectionType() = read("connectionType") { connectionTypeValue }
 
-    override suspend fun storeReferrers(stores: Collection<Store>, timeoutMs: Long) = read("storeReferrers") {
-        stores.associateWith { referrers[it] ?: StoreReferrer(ReferrerStatus.NOT_AVAILABLE) }
+    override suspend fun storeReferrers(stores: Collection<Store>, timeoutMs: Long): Map<Store, StoreReferrer> {
+        storesAsked += stores to timeoutMs
+        return read("storeReferrers") { stores.associateWith { referrers[it] ?: StoreReferrer(ReferrerStatus.NOT_AVAILABLE) } }
     }
 
     override fun activityStarted(activity: Activity) {
