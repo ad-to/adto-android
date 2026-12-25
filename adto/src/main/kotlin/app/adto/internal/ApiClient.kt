@@ -26,9 +26,12 @@ internal class ApiAnswer(
     val status: Int,
     /** Empty when the answer had none. */
     val body: Map<String, Any?>,
+    /** The server's id of the request. */
+    val requestId: String?,
+) {
     /** False: it names no request, as every answer of AdTo does. The sign-in page of a Wi-Fi network can answer with JSON too. */
-    val isFromAdto: Boolean,
-)
+    val isFromAdto: Boolean get() = requestId != null
+}
 
 /** Every request to AdTo: signed on the line, sent beside it. Called from jobs. */
 internal class ApiClient(
@@ -110,15 +113,10 @@ internal class ApiClient(
             throw apiError(answer, "${request.failure} (HTTP ${answer.status})", nowMs)
         }
         val requestId = answer.headers["x-request-id"]
-        Json.readObject(text)?.let { return ApiAnswer(answer.status, it, isFromAdto = requestId != null) }
+        Json.readObject(text)?.let { return ApiAnswer(answer.status, it, requestId) }
         if (requestId == null) throw notFromAdto(request)
-        if (text.isBlank()) return ApiAnswer(answer.status, emptyMap(), isFromAdto = true)
-        throw AdtoError(
-            AdtoError.Type.UNKNOWN,
-            "${request.failure}: the answer could not be read",
-            statusCode = answer.status,
-            requestId = requestId,
-        )
+        if (text.isBlank()) return ApiAnswer(answer.status, emptyMap(), requestId)
+        throw unreadable(request, answer.status, requestId)
     }
 
     private fun networkError(e: TransportException, request: ApiRequest): AdtoError {
@@ -129,6 +127,14 @@ internal class ApiClient(
 
 /** For an answer from something between the phone and AdTo, such as the login page of a Wi-Fi network. */
 internal fun notFromAdto(request: ApiRequest) = AdtoError(AdtoError.Type.NETWORK, "${request.failure}: the answer is not from AdTo")
+
+/** For an answer of AdTo that is not JSON, or lacks what it is about. */
+internal fun unreadable(request: ApiRequest, status: Int, requestId: String?) = AdtoError(
+    AdtoError.Type.UNKNOWN,
+    "${request.failure}: the answer could not be read",
+    statusCode = status,
+    requestId = requestId,
+)
 
 /** What the server says in an answer with an error. [fallback] is the message when it says nothing. */
 internal fun apiError(answer: HttpResponse, fallback: String, nowMs: Long): AdtoError {

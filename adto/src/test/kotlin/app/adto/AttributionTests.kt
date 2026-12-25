@@ -184,6 +184,24 @@ class AttributionTests {
     }
 
     @Test
+    fun `with collection off the answer waits for nothing`() {
+        val h = later()
+        h.setEnabled(false)
+        val order = mutableListOf<String>()
+        Adto.getAttributionData(object : AdtoCallback<AdtoInstall?> {
+            override fun onSuccess(value: AdtoInstall?) {
+                order += "attribution $value"
+            }
+
+            override fun onError(error: AdtoError) {
+                order += "$error"
+            }
+        })
+        h.onLine { order += "the next call" }
+        assertEquals("no job was needed", listOf("attribution null", "the next call"), order)
+    }
+
+    @Test
     fun `a no while it waits answers at once, and saves nothing`() {
         for (place in listOf("deviceId", "send", "answer")) {
             val h = later(id = false, screen = false)
@@ -367,6 +385,25 @@ class AttributionTests {
         assertEquals("new-id", h.savedId)
     }
 
+    @Test
+    fun `an answer from before a no loses no install after the next yes`() {
+        val h = later(withoutDeviceId)
+        h.transport.answer(path, 404, lost)
+        val answer = h.transport.hold(path)
+        val heard = h.ask()
+        h.settle()
+        h.setEnabled(false)
+        h.setEnabled(true)
+        h.settle()
+        val before = h.savedInstall
+        answer.release()
+        h.advance(60_000)
+        assertEquals(listOf(null), heard.answers)
+        assertEquals(before, h.savedInstall)
+        assertEquals(INSTALL_ID, h.savedId)
+        assertEquals(0, h.installs.size)
+    }
+
     // --- failures ---
 
     @Test
@@ -385,7 +422,12 @@ class AttributionTests {
 
         // It must not read as "no link led to this install".
         h.transport.answer(path, """{"ok":true}""")
-        assertEquals(AdtoError.Type.UNKNOWN, error().type)
+        val unread = error()
+        assertEquals("Failed to fetch attribution: the answer could not be read", unread.message)
+        assertEquals(
+            listOf(AdtoError.Type.UNKNOWN, 200, "r-${h.transport.sent.size}"),
+            listOf(unread.type, unread.statusCode, unread.requestId),
+        )
 
         h.transport.hold(path)
         assertEquals("Failed to fetch attribution: request timed out", error().message)

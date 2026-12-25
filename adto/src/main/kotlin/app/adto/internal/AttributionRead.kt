@@ -28,15 +28,16 @@ internal class AttributionRead(private val core: Core) {
             if (e.statusCode != 404) throw e
             // A page of something in between says nothing about the install.
             if (isFromElsewhere(e)) throw notFromAdto(request)
-            // Only what was asked by the install's id is about that one.
+            // Only what was asked by the install's id is about that one. An answer from before a no changes nothing,
+            // also when a yes came after it.
             if (deviceId == null && installId != null && e.code == "install_not_found") {
-                core.line.run { it.install.recover(installId) }
+                core.line.run { if (it.canSend(generation)) it.install.recover(installId) }
             }
             return null
         }
         if (!answer.isFromAdto) throw notFromAdto(request)
         // An answer about something else would read as "no link led to this install".
-        if (answer.body.bool("matched") == null) throw AdtoError(AdtoError.Type.UNKNOWN, "The answer from AdTo has no \"matched\"")
+        if (answer.body.bool("matched") == null) throw unreadable(request, answer.status, answer.requestId)
         val install = answer.body.toInstall()
         return core.line.run {
             if (!it.canSend(generation)) return@run null
