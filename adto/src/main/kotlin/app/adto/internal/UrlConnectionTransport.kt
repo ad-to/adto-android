@@ -36,7 +36,9 @@ internal class UrlConnectionTransport(
                 waiting.invokeOnCancellation { runCatching { threads.execute(exchange::stop) } }
             }
         }
-        return (end ?: throw TransportException(TransportFailure.TIMEOUT, "no answer after ${request.timeoutMs} ms")).getOrThrow()
+        // Whatever became of the connection: the caller has nothing left to do.
+        if (permit?.isRevoked == true) return null
+        return (end ?: throw TransportException(TransportFailure.TIMEOUT)).getOrThrow()
     }
 
     private class Exchange(
@@ -75,11 +77,17 @@ internal class UrlConnectionTransport(
             for ((name, value) in request.headers) connection.setRequestProperty(name, value)
             // Android would ask for it by itself and unpack it; other systems do not.
             connection.setRequestProperty("Accept-Encoding", "gzip")
-            // No setFixedLengthStreamingMode: with it, the text of a 401 is lost.
+            // No setFixedLengthStreamingMode: with it, the text of a 401 is lost, and Android's `connect` sends the headers.
             connection.doOutput = request.body != null
             // The caller may have gone while this waited for its thread.
-            if (!waiting.isActive || permit != null && !permit.begin()) return null
+            if (!waiting.isActive || permit?.isRevoked == true) return null
             try {
+                // This can take as long as the whole call, and sends nothing of the request yet.
+                connection.connect()
+                if (!waiting.isActive || permit != null && !permit.begin()) {
+                    connection.disconnect()
+                    return null
+                }
                 request.body?.let { body -> connection.outputStream.use { it.write(body) } }
                 val status = connection.responseCode
                 val headers = headersOf(connection)

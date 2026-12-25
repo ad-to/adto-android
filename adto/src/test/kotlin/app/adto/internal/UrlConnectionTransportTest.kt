@@ -6,7 +6,14 @@ import app.adto.testing.LocalServer
 import app.adto.testing.LocalServer.Companion.answer
 import java.io.ByteArrayOutputStream
 import java.io.OutputStream
+import java.net.HttpURLConnection
+import java.net.InetAddress
+import java.net.InetSocketAddress
 import java.net.ServerSocket
+import java.net.Socket
+import java.net.SocketTimeoutException
+import java.net.URL
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
@@ -24,6 +31,7 @@ import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -77,6 +85,83 @@ class UrlConnectionTransportTest {
         assertEquals("r-1", answer.headers["x-request-id"])
         assertEquals(setOf("a", "b"), answer.headers["x-two"]?.split(", ")?.toSet())
         assertTrue("the permit is used up", !permit.isOpen && !permit.begin())
+    }
+
+    @Test
+    fun `an opt-out while the phone still connects stops the request`() {
+        // Its queue of new connections is full, so a new one waits, as on a bad network.
+        ServerSocket(0, 1, InetAddress.getByName("127.0.0.1")).use { server ->
+            val address = InetSocketAddress("127.0.0.1", server.localPort)
+            val fillers = generateSequence {
+                Socket().takeIf { socket -> runCatching { socket.connect(address, 300) }.onFailure { socket.close() }.isSuccess }
+            }.take(100).toList()
+            assertTrue("the queue is never full", fillers.size < 100)
+            val permits = listOf(SendPermit(), SendPermit())
+            val requests = listOf(request("http://127.0.0.1:${server.localPort}/get"), request("http://127.0.0.1:${server.localPort}/post", body = "{}"))
+            val background = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+            val calls = requests.zip(permits) { request, permit -> background.async { transport.send(request, permit) } }
+            Thread.sleep(300)
+            assertTrue("still connecting", permits.all { it.isOpen } && calls.none { it.isCompleted })
+
+            permits.forEach { it.revoke() }
+            // Only now the network lets them through.
+            fillers.forEach { it.close() }
+            val received = CopyOnWriteArrayList<String>()
+            thread(isDaemon = true) {
+                runCatching {
+                    while (true) {
+                        server.accept().use { connection ->
+                            connection.soTimeout = 2000
+                            runCatching { connection.getInputStream().bufferedReader().readLine() }.getOrNull()?.let { received += it }
+                        }
+                    }
+                }
+            }
+            runBlocking { withTimeout(10_000) { calls.forEach { assertNull(it.await()) } } }
+            assertEquals(emptyList<String>(), received)
+        }
+    }
+
+    @Test
+    fun `an opt-out before the time is up is no error`() {
+        val permit = SendPermit()
+        val server = ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"))
+        val slow = Executors.newSingleThreadExecutor().apply { execute { Thread.sleep(400) } }
+        val call = CoroutineScope(Dispatchers.Default).async {
+            UrlConnectionTransport(slow).send(request("http://127.0.0.1:${server.localPort}/", timeoutMs = 200), permit)
+        }
+        permit.revoke()
+        assertNull(runBlocking { withTimeout(5000) { call.await() } })
+        slow.shutdown()
+        server.close()
+    }
+
+    @Test
+    fun `connecting sends nothing of the request, also of one without a body`() {
+        for (method in listOf("GET", "POST")) {
+            ServerSocket(0, 5, InetAddress.getByName("127.0.0.1")).use { server ->
+                val connection = URL("http://127.0.0.1:${server.localPort}/").openConnection() as HttpURLConnection
+                connection.requestMethod = method
+                connection.setRequestProperty("Accept-Encoding", "gzip")
+                connection.doOutput = method == "POST"
+                connection.connect()
+                server.accept().use {
+                    it.soTimeout = 300
+                    assertThrows(SocketTimeoutException::class.java) { it.getInputStream().read() }
+                }
+                connection.disconnect()
+            }
+        }
+    }
+
+    @Test
+    fun `stops at an answer that is far too long`() {
+        // Small on its way, 9 MB unpacked.
+        val packed = ByteArrayOutputStream().also { out ->
+            GZIPOutputStream(out).use { zip -> repeat(9) { zip.write(ByteArray(1024 * 1024)) } }
+        }.toByteArray()
+        val server = serve { _, out -> out.answer(200, packed, "Content-Encoding: gzip") }
+        assertEquals(TransportFailure.CONNECTION, failure(request("${server.url}/")).kind)
     }
 
     @Test
@@ -222,7 +307,7 @@ class UrlConnectionTransportTest {
     @Test
     fun `whatever breaks is a transport error, and does not repeat the key`() {
         val error = failure(request("http://127.0.0.1:1/", headers = listOf("Authorization" to "Bearer secret\nkey")))
-        assertTrue(error.text, "secret" !in error.text)
+        assertEquals("no connection, or it broke", error.message)
         assertEquals(TransportFailure.CONNECTION, failure(request("nonsense")).kind)
         val noThreads = UrlConnectionTransport(Executors.newCachedThreadPool { throw OutOfMemoryError("unable to create native thread") })
         val full = runBlocking { runCatching { noThreads.send(request("http://127.0.0.1:1/"), null) } }.exceptionOrNull()

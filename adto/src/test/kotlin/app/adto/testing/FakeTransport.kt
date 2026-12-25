@@ -100,7 +100,6 @@ internal class FakeTransport(private val clock: Clock) : HttpTransport {
     fun holdBeforeSend(path: String) = Hold().also { earlyHolds += path to it }
 
     override suspend fun send(request: HttpRequest, permit: SendPermit?): HttpResponse? {
-        val beganAt = clock.monoMs()
         val path = Sent(request, clock.wallMs()).path
         return withTimeoutOrNull(request.timeoutMs) {
             for ((pattern, hold) in earlyHolds.toList()) if (matches(pattern, path)) hold.pass()
@@ -114,9 +113,8 @@ internal class FakeTransport(private val clock: Clock) : HttpTransport {
             for ((pattern, hold) in holds.toList()) if (matches(pattern, path)) hold.pass()
             Result(response(sent, number))
         }.let {
-            if (it == null) {
-                throw TransportException(TransportFailure.TIMEOUT, "no answer after ${clock.monoMs() - beganAt} ms from ${request.url}")
-            }
+            if (permit?.isRevoked == true) return null
+            it ?: throw TransportException(TransportFailure.TIMEOUT)
             it.response
         }
     }
@@ -126,7 +124,7 @@ internal class FakeTransport(private val clock: Clock) : HttpTransport {
     private fun response(sent: Sent, number: Int): HttpResponse {
         val asked = answer?.invoke(sent)
         val failure = failures.lastOrNull { matches(it.first, sent.path) }?.second
-        if (asked == null && failure != null) throw TransportException(failure, "$failure at ${sent.request.url}")
+        if (asked == null && failure != null) throw TransportException(failure)
         val answer = asked ?: answers.lastOrNull { matches(it.first, sent.path) }?.second ?: Answer(200, """{"ok":true}""")
         val own = buildMap {
             put("content-type", "application/json")

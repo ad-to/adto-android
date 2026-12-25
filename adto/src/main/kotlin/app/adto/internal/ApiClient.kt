@@ -57,7 +57,7 @@ internal class ApiClient(private val line: Line, private val config: AdtoConfig,
             val left = (deadline - clock.monoMs()).coerceAtLeast(1)
             transport.send(HttpRequest(request.method, url, ready.headers, ready.body, left), ready.permit)
         } catch (e: TransportException) {
-            throw networkError(e, request, url)
+            throw networkError(e, request)
         }
 
         val first = line.run { core ->
@@ -104,11 +104,9 @@ internal class ApiClient(private val line: Line, private val config: AdtoConfig,
         return ApiAnswer(answer.status, body)
     }
 
-    private fun networkError(e: TransportException, request: ApiRequest, url: String): AdtoError {
-        // Crash reporters send the causes of an error too.
-        val clean = TransportException(e.kind, transportErrorText(e.text, url))
-        val message = if (e.kind == TransportFailure.TIMEOUT) "${request.failure}: request timed out" else "Network error: ${clean.text}"
-        return AdtoError(AdtoError.Type.NETWORK, message, cause = clean)
+    private fun networkError(e: TransportException, request: ApiRequest): AdtoError {
+        val message = if (e.kind == TransportFailure.TIMEOUT) "${request.failure}: request timed out" else "Network error: ${e.kind.text}"
+        return AdtoError(AdtoError.Type.NETWORK, message, cause = e)
     }
 }
 
