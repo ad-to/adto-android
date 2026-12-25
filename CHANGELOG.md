@@ -17,4 +17,6 @@ The first version will be 1.0.0-beta.1. Nothing is published yet.
   nothing yet.
 - More device reads: hardware, language, screen, display settings, carrier, the app's certificate,
   Meta's referrer and the verified link domains.
+- Inside the library: signed requests, the server's clock, the app's settings with their cache, reading
+  AdTo links, and safe writes to the SDK's folder. Nothing sends yet.
 - The `INTERNET` permission in the library's manifest.

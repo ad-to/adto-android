@@ -14,6 +14,9 @@ sends nothing yet. If your app is written in Flutter or React Native, use
   others take an `AdtoCallback`. `Adto.diagnostics()` says why the SDK did not start. Links, installs and
   events do nothing yet: the calls answer with nothing, or fail with "This version cannot do that
   yet". The choice of `setEnabled` is not saved yet.
+- What a request needs, inside the library: signing, one more try when the phone's clock is wrong,
+  errors that name no ids, the app's settings and their cache, reading AdTo links, and the files on
+  the phone. It is tested against a local server; nothing calls it in an app yet.
 - Reading the phone, inside the library: the app's version, install times and certificate, the
   device id and hardware, language, screen and display settings, how the app was opened, the
   connection type, the carrier, the clipboard, Meta's referrer, and the install referrers of Google
