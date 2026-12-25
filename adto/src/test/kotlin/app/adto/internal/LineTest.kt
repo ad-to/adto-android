@@ -3,20 +3,32 @@ package app.adto.internal
 import app.adto.Adto
 import app.adto.AdtoCallback
 import app.adto.AdtoError
+import app.adto.AdtoInstall
+import app.adto.AdtoLinkClick
 import app.adto.AdtoUser
 import app.adto.testing.FakeClock
 import app.adto.testing.FakeDevice
 import app.adto.testing.FakeLogger
 import app.adto.testing.Harness
 import app.adto.testing.RecordingSlots
+import java.util.Date
 import java.util.Random
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CopyOnWriteArraySet
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.CyclicBarrier
 import java.util.concurrent.Executor
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
+import kotlin.coroutines.CoroutineContext
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Runnable
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.TestCoroutineScheduler
 import kotlinx.coroutines.withTimeout
@@ -38,9 +50,13 @@ class LineTest {
     private val log = FakeLogger()
 
     /** Answers in place, on the thread that has the answer. */
-    private fun start(wiring: Wiring = Wiring()): Sdk {
+    private fun start(
+        wiring: Wiring = Wiring(),
+        line: CoroutineDispatcher = DispatcherLine.thread(),
+        jobs: CoroutineDispatcher = Dispatchers.IO,
+    ): Sdk {
         val sdk = Sdk(Executor { it.run() }, log) { _, _ ->
-            Parts(FakeDevice(), FakeClock(TestCoroutineScheduler()), log, DispatcherLine.thread(), Dispatchers.IO, wiring)
+            Parts(FakeDevice(), FakeClock(TestCoroutineScheduler()), log, line, jobs, wiring)
         }
         Adto.sdk = sdk
         Adto.initialize(RuntimeEnvironment.getApplication(), Harness.config().build())
@@ -125,6 +141,58 @@ class LineTest {
         assertEquals(AdtoError.Type.UNKNOWN, (failed.exceptionOrNull() as AdtoError).type)
         assertTrue(onLine(sdk) { it.enabled })
         assertEquals(2, log.warnings.size)
+    }
+
+    @Test
+    fun `a call is answered also when the SDK cannot be built, or gets no thread`() {
+        val full = OutOfMemoryError("full")
+        val refuses = object : CoroutineDispatcher() {
+            override fun dispatch(context: CoroutineContext, block: Runnable) = throw full
+        }
+        val breaksCore = object : CoroutineDispatcher() {
+            override fun dispatch(context: CoroutineContext, block: Runnable) = Dispatchers.IO.dispatch(context, block)
+            override fun <R> fold(initial: R, operation: (R, CoroutineContext.Element) -> R): R = throw full
+        }
+        for ((line, jobs) in listOf(refuses to Dispatchers.IO, DispatcherLine.thread() to breaksCore)) {
+            start(line = line, jobs = jobs)
+            val failed = runBlocking { withTimeout(5000) { runCatching { Adto.setEnabled(false) } } }
+            assertEquals(AdtoError.Type.UNKNOWN, (failed.exceptionOrNull() as AdtoError).type)
+            val told = CountDownLatch(1)
+            Adto.setEnabled(false, object : AdtoCallback<Unit> {
+                override fun onSuccess(value: Unit) = Unit
+                override fun onError(error: AdtoError) = told.countDown()
+            })
+            assertTrue(told.await(5, TimeUnit.SECONDS))
+        }
+    }
+
+    @Test
+    fun `a collector that is bound to no thread is not on the line, gets all in order, and can wait for the SDK`() {
+        val sdk = start()
+        val line = onLine(sdk) { Thread.currentThread() }
+        val threads = CopyOnWriteArraySet<Thread>()
+        val heard = CopyOnWriteArrayList<String>()
+        val done = CountDownLatch(2 * 200)
+        val collectors = CoroutineScope(Dispatchers.Unconfined)
+        fun <T> collect(flow: Flow<T>, name: (T) -> String) = collectors.launch {
+            flow.collect {
+                threads += Thread.currentThread()
+                runBlocking { withTimeout(5000) { Adto.isEnabled() } }
+                heard += name(it)
+                done.countDown()
+            }
+        }
+        collect(Adto.installs) { it.type }
+        collect(Adto.linkClicks) { it.slug }
+        repeat(200) { i ->
+            sdk.post { it.deliver(AdtoInstall(matched = false, type = "$i")) }
+            sdk.post { it.linkListeners.tell(AdtoLinkClick("https://demo.adto.app/$i", "link $i", "demo", Date(0))) }
+        }
+        assertTrue("${done.count} did not arrive", done.await(20, TimeUnit.SECONDS))
+        collectors.cancel()
+        assertEquals((0 until 200).map { "$it" }, heard.filter { "link" !in it })
+        assertEquals((0 until 200).map { "link $it" }, heard.filter { "link" in it })
+        assertFalse("the app's code was on the line", line in threads)
     }
 
     @Test

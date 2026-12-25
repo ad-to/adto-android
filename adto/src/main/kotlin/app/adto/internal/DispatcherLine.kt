@@ -23,13 +23,14 @@ internal class DispatcherLine(
     /** Made by the first command and touched on the line only. */
     private val core by lazy(LazyThreadSafetyMode.NONE) { makeCore(this) }
 
-    override fun post(command: (Core) -> Unit) {
+    override fun post(failed: (Throwable) -> Unit, command: (Core) -> Unit) {
         val task = Runnable {
             // What gets out of a thread ends the app.
             try {
                 command(core)
             } catch (e: Throwable) {
                 log.warn("A step inside the SDK failed: $e")
+                failed(e)
             }
         }
         try {
@@ -37,6 +38,7 @@ internal class DispatcherLine(
         } catch (e: Throwable) {
             // The phone has no thread left for the line.
             log.warn("The SDK could not start its work: $e")
+            failed(e)
         }
     }
 

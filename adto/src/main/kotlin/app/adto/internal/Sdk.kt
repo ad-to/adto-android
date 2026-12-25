@@ -8,6 +8,7 @@ import app.adto.AdtoError
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.Executor
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.Dispatchers
 
 /**
  * The SDK in one process of the app: whether it has started, and how a call of
@@ -21,7 +22,7 @@ internal class Sdk(
 ) {
     private class Running(val line: Line, val parts: Parts, val linkEntry: LinkEntrySlot)
 
-    val audience = Audience(main)
+    val audience = Audience(main) { running?.parts?.jobDispatcher ?: Dispatchers.IO }
     val startErrors = StartErrors(log)
 
     private val started = AtomicBoolean()
@@ -66,12 +67,12 @@ internal class Sdk(
     /** A call without an answer. Dropped, with one warning, when the SDK has not started. */
     fun post(command: (Core) -> Unit) {
         val running = running ?: tooEarly() ?: return
-        running.line.post(command)
+        running.line.post(command = command)
     }
 
     /** Like [post], for what is no mistake before the start. */
     fun postIfStarted(command: (Core) -> Unit) {
-        running?.line?.post(command)
+        running?.line?.post(command = command)
     }
 
     /**
@@ -114,15 +115,9 @@ internal class Sdk(
         ask(forgiving, command)
     }
 
-    /** A command that throws has to answer too, or its caller waits forever. */
-    private fun <T> Line.ask(reply: Reply<T>, command: (Core, Reply<T>) -> Unit) = post { core ->
-        try {
-            command(core, reply)
-        } catch (e: Throwable) {
-            reply.failure(e.asAdtoError())
-            throw e
-        }
-    }
+    /** A command that throws or cannot run has to answer too, or its caller waits forever. */
+    private fun <T> Line.ask(reply: Reply<T>, command: (Core, Reply<T>) -> Unit) =
+        post(failed = { reply.failure(it.asAdtoError()) }) { core -> command(core, reply) }
 
     private fun tooEarly(): Nothing? {
         if (warnedTooEarly.compareAndSet(false, true)) {

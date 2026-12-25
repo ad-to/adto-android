@@ -141,11 +141,13 @@ internal class Core(
                 reply.failure(AdtoError(AdtoError.Type.UNKNOWN, "The call was stopped"))
                 throw e
             } catch (e: Throwable) {
+                parts.log.debug { "A call failed: $e" }
                 reply.failure(e.asAdtoError())
             }
         }
     }
 }
 
+/** Without the text of what was thrown, which can name what it was about. */
 internal fun Throwable.asAdtoError(): AdtoError =
-    this as? AdtoError ?: AdtoError(AdtoError.Type.UNKNOWN, "Something went wrong inside the SDK: $this")
+    this as? AdtoError ?: AdtoError(AdtoError.Type.UNKNOWN, "Something went wrong inside the SDK: ${javaClass.simpleName}")

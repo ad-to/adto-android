@@ -112,8 +112,12 @@ internal interface Storage {
  * and reaches it through [run].
  */
 internal interface Line {
-    /** From any thread; never blocks and never throws. Commands run in the order they were posted. */
-    fun post(command: (Core) -> Unit)
+    /**
+     * From any thread; never blocks and never throws. Commands run in the order
+     * they were posted. [failed] hears when the command threw or could not run:
+     * it must not throw, and only hand the news on.
+     */
+    fun post(failed: (Throwable) -> Unit = {}, command: (Core) -> Unit)
 
     /**
      * For jobs: runs [block] in the same queue and waits for its result. A

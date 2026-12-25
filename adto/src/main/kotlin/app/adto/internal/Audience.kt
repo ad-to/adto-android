@@ -6,14 +6,16 @@ import app.adto.AdtoLinkClick
 import app.adto.AdtoListener
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.Executor
+import kotlin.coroutines.EmptyCoroutineContext
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 
 /** Who listens to the SDK, and what it answers at once. The app can listen before the SDK has started. */
-internal class Audience(main: Executor) {
-    val links = Listeners<AdtoLinkClick>(main)
-    val installs = Listeners<AdtoInstall>(main)
+internal class Audience(main: Executor, background: () -> CoroutineDispatcher) {
+    val links = Listeners<AdtoLinkClick>(main, background)
+    val installs = Listeners<AdtoInstall>(main, background)
 
     /** A copy for calls that answer at once. Only the line changes it. */
     @Volatile
@@ -24,7 +26,11 @@ internal class Audience(main: Executor) {
  * The listeners of one kind. The one structure beside the line: the app adds
  * and removes a listener at the moment of its call, from any thread.
  */
-internal class Listeners<T>(private val main: Executor) {
+internal class Listeners<T>(
+    private val main: Executor,
+    /** Asked when there is something to tell. */
+    private val background: () -> CoroutineDispatcher,
+) {
     /** One listener or one collector. */
     internal class Listener<T>(private val hand: (T) -> Unit) {
         /** Touched on the line only. */
@@ -60,10 +66,16 @@ internal class Listeners<T>(private val main: Executor) {
         return AdtoCancellable { all -= entry }
     }
 
-    /** Each collector is one listener, for as long as it collects. It misses nothing, however slow it is. */
+    /**
+     * Each collector is one listener, for as long as it collects. It misses
+     * nothing, however slow it is. A collector that is not bound to a thread
+     * goes on where it gets its value, which must not be the line: so each gets
+     * them in the background, one after the other.
+     */
     fun asFlow(added: (Listener<T>) -> Unit): Flow<T> = flow {
         val values = Channel<T>(Channel.UNLIMITED)
-        val entry = Listener<T> { values.trySend(it) }
+        val inTurn by lazy(LazyThreadSafetyMode.NONE) { background().limitedParallelism(1) }
+        val entry = Listener<T> { value -> inTurn.dispatch(EmptyCoroutineContext) { values.trySend(value) } }
         all += entry
         try {
             added(entry)
