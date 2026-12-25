@@ -69,12 +69,3 @@ internal class EventSender(private val core: Core) {
         const val DEVICE_ID_WAIT_MS = 1500L
     }
 }
-
-/** Sends what is stored. Customers and events themselves are not built yet. */
-internal class StoredEvents(private val core: Core) : NoTelemetry() {
-    private val sender = EventSender(core)
-
-    override fun flush(reply: Reply<Unit>) = core.events.flush { reply.success(Unit) }
-
-    override suspend fun sendBatch(batch: List<Map<String, Any?>>, generation: Int) = sender.send(batch, generation)
-}
