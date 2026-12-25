@@ -59,7 +59,11 @@ public object Adto {
         sdk.askOr(false, callback) { core, reply -> reply.success(core.enabled) }
     }
 
-    /** Names the signed-in customer. A repeat with the same values sends nothing. */
+    /**
+     * Names the signed-in customer. A repeat with the same values sends nothing,
+     * except the first one after `setEnabled(true)` turned collection on: what
+     * was reported before that may be too old to be sent.
+     */
     @JvmStatic
     public fun identify(user: AdtoUser) {
         // No customer is not a logout.
