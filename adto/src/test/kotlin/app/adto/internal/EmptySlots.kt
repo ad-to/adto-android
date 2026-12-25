@@ -14,10 +14,10 @@ import app.adto.AdtoLinkResolution
 import app.adto.AdtoUser
 import app.adto.device.ReferrerStatus
 
-// What fills a slot until its real code is there: it sends nothing, keeps
-// nothing and answers every call. Tests build their own on top of these.
+// Slots that send nothing, keep nothing and answer every call. A test builds its
+// own on top of these, with only what it is about.
 
-private fun <T> Reply<T>.notBuilt() = failure(AdtoError(AdtoError.Type.UNKNOWN, "This version cannot do that yet"))
+private fun <T> Reply<T>.notBuilt() = failure(AdtoError(AdtoError.Type.UNKNOWN, "Not in this test"))
 
 internal open class NoInstall : InstallSlot {
     override val installId: String? = null

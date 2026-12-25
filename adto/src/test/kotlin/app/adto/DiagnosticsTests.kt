@@ -236,6 +236,7 @@ class DiagnosticsTests {
         assertFalse(found.isDone)
         h.advance(1)
         assertEquals("the rest is compared all the same", all, found.result.warnings)
+        assertTrue("the read is taken back", "domainVerification" in h.device.cancelled)
     }
 
     @Test

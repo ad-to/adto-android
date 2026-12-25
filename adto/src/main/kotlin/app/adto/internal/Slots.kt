@@ -14,8 +14,8 @@ import app.adto.AdtoUser
 import app.adto.device.Store
 import app.adto.device.StoreReferrer
 
-// The parts of the SDK that Core calls without knowing their code. Each slot
-// starts with one that does nothing (NoInstall, …) and is filled in Wiring.
+// The parts of the SDK that Core calls without knowing their code. Wiring says
+// which code fills each slot, and a test can put its own there.
 //
 // A plain function is called on the line, so it must not wait. A `suspend`
 // function is called from a job, so it holds no state of its own. A Reply has
