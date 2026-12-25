@@ -58,6 +58,9 @@ internal class ApiClient(private val line: Line, private val config: AdtoConfig,
             transport.send(HttpRequest(request.method, url, ready.headers, ready.body, left), ready.permit)
         } catch (e: TransportException) {
             throw networkError(e, request)
+        } finally {
+            // One that was never used would stay in the core's list.
+            ready.permit?.revoke()
         }
 
         val first = line.run { core ->
@@ -144,7 +147,8 @@ private val hostsWithoutTls = setOf("localhost", "127.0.0.1", "[::1]", "10.0.2.2
 
 /** Whether the key and the ids would go through the network for all to read. */
 internal val AdtoConfig.isUnprotected: Boolean
-    get() = apiUrl.startsWith("http://", ignoreCase = true) && LinkUrl.parse(apiUrl)?.host !in hostsWithoutTls
+    get() = !apiUrl.startsWith("https://", ignoreCase = true) &&
+        !(apiUrl.startsWith("http://", ignoreCase = true) && LinkUrl.parse(apiUrl)?.host in hostsWithoutTls)
 
 /** The domain whose subdomains are the accounts' links. Null: the host of [apiUrl], which the app has set itself. */
 internal val AdtoConfig.linkRoot: String?

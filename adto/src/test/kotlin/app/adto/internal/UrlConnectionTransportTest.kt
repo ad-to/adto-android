@@ -129,6 +129,37 @@ class UrlConnectionTransportTest {
     }
 
     @Test
+    fun `a connection that was kept for the next request is closed when an opt-out stops that one`() {
+        val before = ProxySelector.getDefault()
+        ServerSocket(0, 5, InetAddress.getByName("127.0.0.1")).use { server ->
+            val rest = CoroutineScope(Dispatchers.IO).async {
+                server.accept().use { connection ->
+                    connection.soTimeout = 3000
+                    val reader = connection.getInputStream().bufferedReader()
+                    generateSequence { reader.readLine() }.takeWhile { it.isNotEmpty() }.count()
+                    connection.getOutputStream().answer(200)
+                    // The end of the connection, or what still came over it.
+                    runCatching { reader.readLine() }
+                }
+            }
+            val url = "http://127.0.0.1:${server.localPort}/"
+            assertEquals(200, send(request(url))?.status)
+            val permit = SendPermit()
+            // Asked inside `connect`.
+            ProxySelector.setDefault(object : ProxySelector() {
+                override fun select(uri: URI): List<Proxy> = listOf(Proxy.NO_PROXY).also { permit.revoke() }
+                override fun connectFailed(uri: URI, address: SocketAddress, e: IOException) = Unit
+            })
+            try {
+                assertNull(send(request(url), permit))
+            } finally {
+                ProxySelector.setDefault(before)
+            }
+            assertEquals(Result.success(null), runBlocking { withTimeout(10_000) { rest.await() } })
+        }
+    }
+
+    @Test
     fun `an opt-out before the time is up is no error`() {
         val permit = SendPermit()
         val server = ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"))

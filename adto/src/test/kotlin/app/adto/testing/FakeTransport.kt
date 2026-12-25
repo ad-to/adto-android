@@ -66,6 +66,9 @@ internal class FakeTransport(private val clock: Clock) : HttpTransport {
     var refused = 0
         private set
 
+    /** The permits of all requests that came here, sent or not. */
+    val permits = mutableListOf<SendPermit>()
+
     /** How far the server's clock is ahead of the phone's. Null: the answers have no `Date`. */
     var serverAheadMs: Long? = 0
 
@@ -102,6 +105,7 @@ internal class FakeTransport(private val clock: Clock) : HttpTransport {
 
     override suspend fun send(request: HttpRequest, permit: SendPermit?): HttpResponse? {
         val path = Sent(request, clock.wallMs()).path
+        permit?.let { permits += it }
         return withTimeoutOrNull(request.timeoutMs) {
             for ((pattern, hold) in earlyHolds.toList()) if (matches(pattern, path)) hold.pass()
             if (permit != null && !permit.begin()) {

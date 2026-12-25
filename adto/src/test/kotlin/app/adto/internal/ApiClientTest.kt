@@ -141,6 +141,19 @@ class ApiClientTest {
         assertEquals(AdtoError.Type.NETWORK, error.type)
     }
 
+    @Test
+    fun `the permit of a request that never left is closed`() {
+        api
+        h.transport.holdBeforeSend(report.path)
+        val call = h.call { api.report(report, generation = 0) }
+        h.settle()
+        assertTrue(h.transport.permits.single().isOpen)
+        h.advance(report.timeoutMs)
+        assertEquals(AdtoError.Type.NETWORK, (call.error as AdtoError).type)
+        assertEquals(emptyList<String>(), h.transport.paths)
+        assertTrue(h.transport.permits.single().isRevoked)
+    }
+
     // --- after an opt-out ---
 
     @Test

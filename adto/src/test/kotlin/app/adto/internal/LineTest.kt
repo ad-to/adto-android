@@ -143,8 +143,10 @@ class LineTest {
     fun `a command that throws ends neither the line nor the wait for its answer`() {
         val sdk = start()
         sdk.post { error("broken") }
-        val failed = runBlocking { runCatching { sdk.ask<Unit> { _, _ -> throw OutOfMemoryError("full") } } }
-        assertEquals(AdtoError.Type.UNKNOWN, (failed.exceptionOrNull() as AdtoError).type)
+        val failed = runBlocking { withTimeout(5000) { runCatching { sdk.ask<Unit> { _, _ -> throw OutOfMemoryError("id 42") } } } }
+        val error = failed.exceptionOrNull() as AdtoError
+        assertEquals(AdtoError.Type.UNKNOWN, error.type)
+        assertEquals("without the text of what was thrown", "Something went wrong inside the SDK: OutOfMemoryError", error.message)
         assertTrue(onLine(sdk) { it.enabled })
         assertEquals(2, log.warnings.size)
     }
