@@ -22,12 +22,17 @@ purchases and other events.
 - An app in Kotlin 2.1 or later, or in Java 11 or later.
 - One AdTo SDK per app. Do not add this one to an app that has `flutter_adto` or `react-native-adto`.
 
+The SDK brings Kotlin coroutines and Google's install referrer library. Its manifest adds three permissions to your app:
+`INTERNET`, `ACCESS_NETWORK_STATE` and Huawei's `GET_COMMON_DATA`. Google's library adds one of its own. You need no R8
+or ProGuard rules. The SDK runs only in the app's main process.
+
 An app that moves from our Flutter SDK to this one keeps its install.
 
 ## Install
 
 The SDK is not in a public Maven repository yet. A one-line install comes with the first release. Until then, build it
-on your computer. You need JDK 17 or later and the Android SDK with platform 36.
+on your computer. You need JDK 17 or later and the Android SDK with platform 36. Set `ANDROID_HOME` to your Android SDK
+first. On a Mac that is usually `export ANDROID_HOME=~/Library/Android/sdk`.
 
 ```bash
 git clone https://github.com/ad-to/adto-android.git
@@ -47,7 +52,7 @@ dependencyResolutionManagement {
 }
 ```
 
-Then add it in the app's `build.gradle.kts`. This name and version are those of your own build:
+Then add it in the app's `build.gradle.kts`. The version is the one in `gradle.properties` of your clone:
 
 ```kotlin
 dependencies {
@@ -87,7 +92,7 @@ Android opens your links in the app only when the fingerprint is right. Add one 
 keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android
 ```
 
-Then select **Verify** next to the App Links file.
+Then select **Verify** next to **App Links file**. Android reads this file to learn which app may open your links.
 
 ### 3. Let your app open your links
 
@@ -150,7 +155,8 @@ class ExampleApp : Application() {
 }
 ```
 
-In Java:
+<details>
+<summary>Java</summary>
 
 ```java
 import android.app.Application;
@@ -165,6 +171,13 @@ public class ExampleApp extends Application {
     }
 }
 ```
+
+</details>
+
+### 5. Make a link to test with
+
+In **Dashboard → Links**, make a link and set its **Android deep link path** to a place in your app, such as `products/42`.
+Your app gets it as `linkResolution.deepLinkPath`. Below, `YOUR_SLUG` is this link.
 
 ## Open links
 
@@ -205,7 +218,8 @@ class MainActivity : ComponentActivity() {
 }
 ```
 
-In Java:
+<details>
+<summary>Java</summary>
 
 ```java
 import android.content.Intent;
@@ -248,15 +262,26 @@ public class MainActivity extends ComponentActivity {
 }
 ```
 
+</details>
+
+- A link comes to `linkClicks` after your app's first screen, so show that screen at once and open the route when it
+  comes.
 - `linkResolution` is what is saved with the link: `deepLinkPath`, `metadata` and more. The app waits for it for up
-  to 4 seconds. It is `null` when no answer came, and when [collection is off](#consent).
+  to 4 seconds, and at the very first launch for up to 2.5 seconds more. It is `null` when no answer came, and when
+  [collection is off](#consent).
 - `clickParams` is what the tapped address carries: `deepLink` (from `adto_deeplink`), `campaign`, `query` and more.
 - A link that comes before the first listener waits for it for up to 60 seconds. Only the newest one waits.
 - The same address again within 10 seconds counts as one tap.
+- AdTo's pages can also open the app with your URL scheme. Such a link looks like
+  `myapp://products/42?adto_l=YOUR_USERNAME/YOUR_SLUG`, and comes in `linkClicks` too. It needs the `adto_l`.
 - The SDK leaves other addresses alone, such as the return from a sign-in. Handle them as before.
 
 The samples below are in Kotlin, and suspend functions need a coroutine. In Java the same calls take a callback, which
-answers on the main thread:
+answers on the main thread. Calls that give nothing back (`setEnabled`, `logout`, `flush`) take an `AdtoCompletion` in
+place of the callback.
+
+<details>
+<summary>Java</summary>
 
 ```java
 Adto.getAttributionData(new AdtoCallback<AdtoInstall>() {
@@ -272,6 +297,8 @@ Adto.getAttributionData(new AdtoCallback<AdtoInstall>() {
 });
 ```
 
+</details>
+
 ### Your own link domain
 
 If your links are on a domain such as `links.example.com`, add a line for it next to the first host in the manifest,
@@ -284,14 +311,7 @@ val config = AdtoConfig.Builder("adto_pub_your_sdk_key")
 Adto.initialize(this, config)
 ```
 
-Without the list, the SDK does not know these links until it has your account's settings from the server. To connect
-a domain, see [Custom domains](https://docs.adto.app/links/custom-domains/).
-
-### Links with your URL scheme
-
-AdTo's pages can also open the app with your scheme. Such an address looks like
-`myapp://products/42?adto_l=YOUR_USERNAME/YOUR_SLUG`, and comes in `linkClicks` like the others. Without `adto_l` it is
-not an AdTo link, and the SDK ignores it.
+Without the list, a link on this domain can be lost at the first launch. To connect a domain, see [Custom domains](https://docs.adto.app/links/custom-domains/).
 
 ### Links inside your app
 
@@ -352,6 +372,7 @@ Start it in `onCreate`, in its own `lifecycleScope.launch`. In Java use `Adto.ad
 - **The route can be there without `matched`**, when the match is good enough to open a screen but not to count.
 - A better answer can come later, for example when the store answers late.
 - Without a connection the SDK tries again, also at later launches, for up to 14 days.
+- `currentInstall` is the last answer of this launch.
 
 `installs` usually answers only at the first launch. Later, ask with `getAttributionData()`:
 
@@ -404,7 +425,7 @@ Adto.trackEvent("level_up", mapOf("level" to 3, "character" to "wizard"))
 Adto.trackScreenView("product", mapOf("id" to 42))
 ```
 
-Report each purchase and renewal with `trackConversion`:
+Report each purchase with `trackConversion`:
 
 ```kotlin
 Adto.trackConversion(
@@ -445,7 +466,8 @@ suspend fun userAnswered(isAllowed: Boolean) {
 }
 ```
 
-- **Before the answer** nothing is reported. Events and up to 10 opened links wait on the phone.
+- **Before the answer** nothing is reported. Events wait on the phone. The last 10 opened links wait too, but only
+  until the app is closed.
 - **After a yes** the SDK registers the install and sends what waited.
 - **After a no** waiting events are deleted and the customer is forgotten. After a new yes, call `identify` again.
 - The answer is saved, and wins over `enabled` at every later launch.
@@ -454,7 +476,8 @@ suspend fun userAnswered(isAllowed: Boolean) {
 
 ## Create links
 
-Each customer has one referral link. The first call makes it, and later calls give the same one:
+Each customer has one referral link, or one for each `campaign` that you pass. The first call makes it, and later calls
+give the same one:
 
 ```kotlin
 val link = Adto.createReferralLink(user.id)
@@ -463,6 +486,9 @@ share(link.url)
 
 In the app of the invited user, `install.link?.referrerCustomerId` says who invited them. See
 [Referral programs](https://docs.adto.app/guides/referral-programs/).
+
+<details>
+<summary>Make other links, and read a link</summary>
 
 Other links need an SDK key with **Allow creating and changing links (links:write)**, from **Settings → Developers →
 SDK keys**. Anyone can read a key out of an app, so use this only if you need it.
@@ -489,6 +515,8 @@ counting a click:
 val link = Adto.resolveLink("YOUR_USERNAME", "spring-sale")
 println(link.deepLinkPath ?: "No route")
 ```
+
+</details>
 
 ## Privacy
 
@@ -519,7 +547,8 @@ val config = if (BuildConfig.DEBUG) {
 Adto.initialize(this, config)
 ```
 
-Its links are on `t-YOUR_USERNAME.adto.app`, so add that host to the manifest of the debug build.
+Its links are on `t-YOUR_USERNAME.adto.app`, so add that host to the manifest of the debug build, for example
+in `src/debug/AndroidManifest.xml`.
 
 ### Check the setup
 
@@ -542,16 +571,20 @@ suspend fun checkAdto() {
 | `This build expects a test key, but …` | Use the key of the other environment |
 | `The app could not be compared with the dashboard …` | Check the key and the connection, turn collection on, and try again |
 
+The two App Links lines come only on Android 12 or later.
+
 With `debugLogging` the SDK also writes what it does to the log:
 
 ```bash
 adb logcat -s AdTo
 ```
 
+After `diagnostics()`, a line that starts with `Diagnostics:` says whether the install is registered.
+
 ### Test a link
 
 These work on an emulator and on a phone. The first asks Android whether it checked your domain. The host must say
-`verified`:
+`verified`. It needs Android 12 or later.
 
 ```bash
 adb shell pm get-app-links com.example.myapp
@@ -560,6 +593,9 @@ adb shell am start -W -a android.intent.action.VIEW -d "https://YOUR_USERNAME.ad
 
 The second names your app, so it does not show whether the domain is verified. For that, tap the link in another app.
 Test with the app closed and with the app open.
+
+The screen that opens is the path saved with `YOUR_SLUG`. To test without a saved path, add `?adto_deeplink=products/42`
+to the link.
 
 ### Test an install
 
@@ -592,12 +628,12 @@ one tap counts for one install. Clearing the app's data is not enough, because G
 | It works in debug, not from Google Play | Google Play signs the app with another key | Add the fingerprint from Play Console |
 | A link opens nothing while the app is open | The SDK did not get the new intent | Call `Adto.onNewIntent(intent)` in `onNewIntent` |
 | The link that starts the app is lost | The SDK started too late, or does not know the domain | Start it in `Application.onCreate`, and list [your own domain](#your-own-link-domain) |
-| `linkResolution` is `null` | Collection is off, or no answer came within 4 seconds | Use `clickParams?.deepLink`, or call `resolveLink` |
+| `linkResolution` is `null` | Collection is off, or no answer came in time | Use `clickParams?.deepLink`, or call `resolveLink` |
 | A screen opens twice | Two listeners run, or `getInitialLink` opens the link too | Open links from one place, and cancel listeners in `onDestroy` |
 | `getInitialLink` or `handleUrl` does not return | They wait for the first screen | Show a screen first |
-| `installs` gives nothing | The install was registered at an earlier launch, or collection is off | Call `getAttributionData()` |
+| `installs` gives nothing | The install was registered at an earlier launch, or collection is off | Call `getAttributionData()`. If collection is off, call `setEnabled(true)` first. |
 | `matched` is `false` after a tap | The app did not come from the store page of the tap, or it was only updated | Look at `installState` and `fraudFlags`, then [test again](#test-an-install) |
-| The log says `API 401` | The server does not accept the key | Copy the SDK key again |
+| With `debugLogging`, the log says `API 401` | The server does not accept the key | Copy the SDK key again |
 | `Adto was called before Adto.initialize …` | A call came before the start, and did nothing | Check `android:name` in the manifest |
 | `createLink` fails with status 403 | The key may not create links | Use a key with [links:write](#create-links) |
 
