@@ -53,6 +53,13 @@ class SettingsTests {
     )
 
     @Test
+    fun `the server's own words do not get into the log`() {
+        h.transport.answer(path, 503, """{"error":{"code":"busy","message":"device 0123456789abcdef"}}""")
+        open()
+        assertEquals("The app settings were not read: API 503 busy", h.log.debugged.single { "settings" in it }.substringBefore(" r-"))
+    }
+
+    @Test
     fun `the first start reads the settings before the work begins, a later one uses the saved ones`() {
         val hold = h.transport.hold(path)
         open()

@@ -1,5 +1,6 @@
 package app.adto.internal
 
+import app.adto.AdtoError
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
@@ -68,7 +69,7 @@ internal class ServerSettings(
             try {
                 read(generation)
             } catch (e: Exception) {
-                core.parts.log.debug { "The app settings were not read: $e" }
+                core.parts.log.debug { "The app settings were not read: ${(e as? AdtoError)?.forLog ?: e.javaClass.simpleName}" }
                 null
             }
         }
