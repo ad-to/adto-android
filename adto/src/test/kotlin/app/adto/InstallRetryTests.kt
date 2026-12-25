@@ -11,11 +11,15 @@ import app.adto.internal.TransportFailure
 import app.adto.testing.EVENTS
 import app.adto.testing.FakeTransport.Answer
 import app.adto.testing.Fixtures
+import app.adto.testing.Harness
 import app.adto.testing.INSTALLS
 import app.adto.testing.INSTALL_ID
+import app.adto.testing.OPENS
+import app.adto.testing.claims
 import app.adto.testing.installHarness
 import app.adto.testing.installs
 import app.adto.testing.open
+import app.adto.testing.openWith
 import app.adto.testing.reopen
 import app.adto.testing.savedInstall
 import org.junit.Assert.assertEquals
@@ -646,6 +650,32 @@ class InstallRetryTests {
         h.settle()
         assertEquals(0, h.installs.size)
         assertEquals("other-phone", h.transport.sentTo(EVENTS).single().json["install_id"])
+    }
+
+    @Test
+    fun `without the phone's own time only events name what a backup may have brought`() {
+        restore()
+        val whole = h.device.appInfoValue
+        h.device.appInfoValue = whole.copy(firstInstallTime = null)
+        h.device.referrers += Store.GOOGLE_PLAY to StoreReferrer(ReferrerStatus.OK, referrer = "utm_source=x")
+        fun launch() {
+            h.start(Harness.config().collect(emptySet()).build())
+            h.openWith("https://demo.adto.app/spring")
+            h.settle()
+        }
+        launch()
+        assertNull(h.now { Adto.getAttributionData() })
+        assertEquals("nothing was asked", 0, h.transport.sentTo("/api/v1/attribution").size)
+        assertEquals(listOf<Any?>(null), h.transport.sentTo(OPENS).map { it.json["install_id"] })
+        assertEquals(emptyList<Any>(), h.claims)
+        assertEquals(0, h.device.reads.count { it == "storeReferrers" })
+
+        // The next start hears it, and this install is registered.
+        h.relaunch()
+        h.device.appInfoValue = whole
+        launch()
+        assertEquals(1, h.installs.size)
+        assertEquals(INSTALL_ID, h.onLine { it.install.installId })
     }
 
     @Test

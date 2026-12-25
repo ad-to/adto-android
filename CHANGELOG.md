@@ -7,13 +7,14 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
-The first version will be 1.0.0-beta.1. Nothing is published yet.
+The first version will be 1.0.0-beta.1. Nothing is published yet, and the SDK was not tried on a real
+phone or against the live AdTo server.
 
 ### Added
 
 - The Gradle project, the device reads shared with the Flutter and React Native SDKs, and the R8
   rules for the Samsung and Xiaomi referrer libraries.
-- The public API of `Adto`, for Kotlin and Java. `getAttributionData` does nothing yet.
+- The public API of `Adto`, for Kotlin and Java.
 - More device reads: hardware, language, screen, display settings, carrier, the app's certificate,
   Meta's referrer and the verified link domains.
 - Inside the library: signed requests, the server's clock, the app's settings with their cache, reading
@@ -44,4 +45,9 @@ The first version will be 1.0.0-beta.1. Nothing is published yet.
   the app. Later events name the last link that is live.
 - `createLink`, `createReferralLink` and `resolveLink`. A link whose data is too large or cannot be read is
   an error: no part of it is left out.
+- `getAttributionData`: the server's answer about the install, from memory or asked for again.
+- `diagnostics()`: what is wrong with the start, the key, the package and the link domains. It sends
+  nothing.
+- A second AdTo SDK in the same app does not start, and says so in the log and in `diagnostics()`. The
+  published Flutter and React Native SDKs are not recognised yet.
 - The `INTERNET` permission in the library's manifest.

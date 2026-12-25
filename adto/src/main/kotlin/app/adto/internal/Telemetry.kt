@@ -104,6 +104,7 @@ internal class Telemetry(private val core: Core) : TelemetrySlot {
 
     /** [event] with everything that holds at this moment. */
     private fun add(event: Map<String, Any?>) {
+        if (event["metadata"] === TOO_MUCH_DATA) return log.debug { "An event is dropped: its data takes too long to read" }
         val open = state.lastOpen
         core.events.add(
             given("customer_id" to state.customerId) + event + given(

@@ -65,6 +65,3 @@ internal fun resolveRequest(name: LinkName, timeoutMs: Long = 30_000) = ApiReque
     timeoutMs,
     signed = false,
 )
-
-/** An answer of something in between, such as the login page of a Wi-Fi network, is none. */
-internal fun ApiAnswer.fromAdto(request: ApiRequest): ApiAnswer = if (isFromAdto) this else throw notFromAdto(request)

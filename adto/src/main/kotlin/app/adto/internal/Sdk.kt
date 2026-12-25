@@ -65,6 +65,10 @@ internal class Sdk(
                 startErrors.add("AdTo runs in the app's main process only, and this is another one. AdTo did not start.")
                 return
             }
+            otherSdk(sdkIdentity)?.let {
+                startErrors.add("Another AdTo SDK ($it) runs in this app already, and an app can have only one. AdTo did not start.")
+                return
+            }
             val line = DispatcherLine(parts.lineDispatcher, parts.log) {
                 Core(it, config, parts, audience, startErrors, sdkIdentity).also { core -> core.consent.begin() }
             }

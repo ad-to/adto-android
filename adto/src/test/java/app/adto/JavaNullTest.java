@@ -8,12 +8,14 @@ import static org.junit.Assert.assertTrue;
 import android.content.Context;
 import app.adto.internal.Wiring;
 import app.adto.testing.Harness;
+import app.adto.testing.RecordingSlots;
 import app.adto.testing.SentEventsKt;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import kotlin.Unit;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
@@ -192,6 +194,29 @@ public class JavaNullTest {
         assertEquals(Collections.singletonList("success null"), handled.heard);
         assertEquals(Collections.nCopies(3, refused), link.heard);
         assertEquals(Collections.nCopies(2, refused), resolved.heard);
+    }
+
+    @Test
+    public void aListenerThatIsNull() {
+        // They stay: a value that comes must not look for them.
+        Adto.addLinkClickListener(null);
+        Adto.addInstallListener(null);
+        start();
+        Adto.addLinkClickListener(null);
+        Adto.addInstallListener(null);
+        List<Object> heard = new ArrayList<>();
+        Adto.addLinkClickListener(heard::add);
+        Adto.addInstallListener(heard::add);
+        AdtoLinkClick click = new RecordingSlots().getClick();
+        AdtoInstall install = new RecordingSlots().getInstall();
+        harness.getSdk().post(core -> {
+            core.getLinkListeners().tell(click);
+            core.deliver(install);
+            return Unit.INSTANCE;
+        });
+        harness.settle();
+        assertEquals(Arrays.asList(click, install), heard);
+        assertEquals(Collections.emptyList(), harness.getLog().getWarnings());
     }
 
     @Test

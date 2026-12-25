@@ -9,7 +9,7 @@ internal class Wiring(
     val claims: (Core) -> ClaimsSlot = { LateClaims(it) },
     val links: (Core) -> LinkSlot = { LinkPipeline(it) },
     val telemetry: (Core) -> TelemetrySlot = { Telemetry(it) },
-    val reports: (Core) -> ReportsSlot = { NoReports() },
+    val reports: (Core) -> ReportsSlot = { Reports(it) },
     /** Beside the line, so it gets no Core. */
     val linkEntry: (Line, Parts) -> LinkEntrySlot = ::LinkEntry,
 )

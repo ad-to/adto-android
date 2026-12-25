@@ -40,7 +40,7 @@ folder, or its path in `FLUTTER_ADTO_REPO`.
 | `adto/src/main/kotlin/app/adto/internal` | The SDK itself |
 | `adto/src/test/kotlin/app/adto/testing` | `Harness`: the whole SDK on fakes, and on time that only the test moves |
 | `adto/src/test/resources/fixtures` | Server answers and link cases, the same in every AdTo SDK. Copies too |
-| `adto/src/test/resources/fixtures/behaviour` | What every AdTo SDK must do, as cases. A copy; its README says of what, and `BehaviourCasesTest` lists the cases that wait for a part that is not built |
+| `adto/src/test/resources/fixtures/behaviour` | What every AdTo SDK must do, as cases. A copy; its README says of what. `BehaviourCasesTest` runs every case for Android |
 | `adto/src/test/resources/fixtures/flutter-state` | State folders written by the Flutter SDK's own code, which this SDK has to read. Its README says how they were made |
 | `r8-check` | The smallest app with R8 on, for the check above. Not a sample |
 
@@ -91,16 +91,27 @@ folder, or its path in `FLUTTER_ADTO_REPO`.
   names it. When the server says that the link is not live (404 or 410), events name the newest open before
   it that was not refused. An answer without `x-request-id` is not from AdTo and says nothing about a link.
 - **No report names the install of another phone.** A backup brings the SDK's files along. So
-  `InstallSlot.installId` is null until the file of the install was compared with this phone.
+  `InstallSlot.installId` is null until the file of the install was compared with this phone, also after a try
+  when the phone did not say when it got the app. A late claim and the open of a link name only that id.
+  `Core.installId` is what events name. It can also be one that nobody could compare, or one that
+  `getAttributionData` learned: that is kept only when nobody will register this install any more (`isSettled`).
 - **The app's calls about links** (`LinkApi`) are not reports: they need no screen and no consent, and a no
   does not stop them. The data of a link is never cut. `createLink` fails when the request is over 1 MB, when more
-  than 32 maps and lists are inside each other, or when one of them throws while it is read. Only a value that
+  than 32 maps and lists are inside each other, when one of them throws while it is read, or when they have far
+  more values than fit, sent or not. A copy counts each value while it reads it, so data without an end cannot
+  hold the app (`EventMetadata.kt`, for events too). Only a value that
   JSON does not have, and one whose key is not text, a number or a boolean, is left out. A new link names
   this app (`package_name` and `platform`), because an account can have several.
 - **Customers and events** (`Telemetry`). An event is complete when it is stored, with the customer, the
   last link and the session of that moment. `identify` saves the customer, then its event, then the values
   that a repeat is compared with. So a process that ends in between names nobody wrongly, and sends the
   event twice and not never. A logout forgets the customer before it sends.
+- **What the app asks about** (`Reports`). `AttributionRead` asks the server about the install, and
+  `Diagnostics` compares the app with the settings from the server. `diagnostics()` sends nothing. Its
+  answer goes to the app alone, so it can name a package and a link domain; the log cannot.
+- **One AdTo SDK in an app** (`SdkMark.kt`). The first one leaves its name in the system property
+  `app.adto.sdk`, and any other finds it there and does not start. An SDK on top of this one starts it with
+  its own name (`Sdk.initialize`), and leaves no other.
 - **Slots** (`Slots.kt`) are the parts that `Core` calls without knowing their code. `Wiring` says
   which code fills each one.
 - **Seams** (`Seams.kt` and `Device`) are the way to the network, the clock, the disk and the phone. No
@@ -118,10 +129,12 @@ folder, or its path in `FLUTTER_ADTO_REPO`.
 - **Kotlin level 2.2 and Java 11** are promises to the apps that use the SDK. Raising one is a
   breaking change.
 - **Names on the phone.** The state folder and its files keep their names forever. A changed name
-  loses the install state of every app already out there.
+  loses the install state of every app already out there. The property `app.adto.sdk` stays too: by it one
+  SDK finds another.
 - **Never break the app.** A read that fails answers with nothing, and nothing blocks the main thread.
   Java can give null where the type says it cannot, and nothing checks it (`-Xno-param-assertions`): a
-  public function that needs the value asks `orNull` first, and `JavaNullTest` calls it with null.
+  public function that needs the value asks `orNull` first, and `JavaNullTest` calls it with null. A call
+  with a callback is answered once, on the main thread, whatever happens: `JavaAnswersTest`.
 - **Versions** are in `gradle/libs.versions.toml`, the SDK's own is in `gradle.properties`. Actions are
   pinned by commit.
 - A bug fix starts with a test that fails without it.

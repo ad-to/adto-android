@@ -20,6 +20,9 @@ internal class ServerSettings(
     /** The last ones known, also when they are old. On the line. */
     val current: SdkSettings? get() = store.settings
 
+    /** On the line: the request whose answer will be [current] soon. Null when there is none. */
+    val onItsWay: Deferred<SdkSettings?>? get() = fetch?.takeIf { it.answer.isActive && core.canSend(it.generation) }?.answer
+
     /**
      * On the line: runs [work] once the settings are there. Without any, it waits
      * for the server, but not longer than [START_WAIT_MS]: a first start is on a

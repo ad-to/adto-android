@@ -14,8 +14,8 @@ import app.adto.AdtoUser
 import app.adto.device.Store
 import app.adto.device.StoreReferrer
 
-// The parts of the SDK that Core calls without knowing their code. Each slot
-// starts with one that does nothing (NoInstall, …) and is filled in Wiring.
+// The parts of the SDK that Core calls without knowing their code. Wiring says
+// which code fills each slot, and a test can put its own there.
 //
 // A plain function is called on the line, so it must not wait. A `suspend`
 // function is called from a job, so it holds no state of its own. A Reply has
@@ -35,10 +35,13 @@ internal enum class Cause {
 
 /** The registration of the install. */
 internal interface InstallSlot {
-    /** The server's id of this install, when known. */
+    /** The server's id of this install, when its own file has one. Null until that file was compared with this phone. */
     val installId: String?
 
     val registeredThisProcess: Boolean
+
+    /** Whether nobody will register this install any more: the server has it, or the tries are over. False while [installId] is not known yet. */
+    val isSettled: Boolean
 
     /** Starts a try to register the install, and the daily ping. */
     fun collectionOn(cause: Cause)

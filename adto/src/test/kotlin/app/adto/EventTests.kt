@@ -165,6 +165,23 @@ class EventTests {
         assertEquals(emptyList<String>(), (h.log.debugged + h.log.warnings).filter { "secret" in it })
     }
 
+    @Test
+    fun `an event whose data takes too long to read is dropped whole`() {
+        open()
+        val throwing = object : CharSequence by "" {
+            override fun toString(): String = error("secret-value")
+        }
+        // Small as text, because every list that ends with a value that throws is left out, but only after all the work.
+        val slow = mapOf("ok" to 1, "secret-key" to (1..22).fold(listOf<Any>(1)) { list, _ -> listOf(list, list, throwing) })
+        Adto.trackEvent("secret-name", slow)
+        Adto.trackConversion(purchase(1.0).metadata(slow).build())
+        Adto.trackEvent("next")
+        flush()
+        assertEquals(listOf("next"), names())
+        assertEquals(2, h.log.debugged.count { "its data takes too long to read" in it })
+        assertEquals(emptyList<String>(), (h.log.debugged + h.log.warnings).filter { "secret" in it })
+    }
+
     // --- screens ---
 
     @Test

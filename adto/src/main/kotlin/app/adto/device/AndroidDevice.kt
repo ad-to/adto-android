@@ -5,6 +5,7 @@ import android.app.Activity
 import android.app.ActivityManager
 import android.app.Application
 import android.content.Context
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.content.pm.Signature
 import android.content.res.Configuration
@@ -66,6 +67,9 @@ internal class AndroidDevice(
         process.importance == ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND &&
             process.importanceReasonCode == ActivityManager.RunningAppProcessInfo.REASON_UNKNOWN
     } ?: false
+
+    override fun isReleaseBuild(): Boolean =
+        orNull { context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE == 0 } ?: true
 
     override fun language(): String? = orNull { languageCode(resources.configuration.locales[0]) }
 

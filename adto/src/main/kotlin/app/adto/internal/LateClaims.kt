@@ -24,6 +24,12 @@ internal class LateClaims(private val core: Core) : ClaimsSlot {
     /** What is saved about the registration, with what the server knows of the referrer. */
     private val saved get() = (core.install as? InstallRegistrar)?.saved
 
+    /**
+     * The install that a claim is for: only one that its own file names. An id that only
+     * the state has may be of an earlier install on this phone.
+     */
+    private val installId get() = core.install.installId
+
     private var lastRead: Deferred<ReferrerAnswer?>? = null
 
     /** The last read that a registration left without. */
@@ -55,7 +61,7 @@ internal class LateClaims(private val core: Core) : ClaimsSlot {
     override fun lateClaimAtStart(generation: Int) {
         val state = saved?.current ?: return
         // Without it no claim can leave.
-        if (core.installId == null) return
+        if (installId == null) return
         if (state.status != InstallStatus.TRACKED || state.referrerClaimed || state.referrerLaunches >= MOST_LATER_READS) return
         // Before the read: one that takes the app down must not do it at every start.
         saved?.update { it.copy(referrerLaunches = it.referrerLaunches + 1) }
@@ -115,7 +121,7 @@ internal class LateClaims(private val core: Core) : ClaimsSlot {
 
     private suspend fun claim(answer: ReferrerAnswer, generation: Int) {
         val id = core.line.run {
-            it.installId?.takeIf { id -> id != claiming && isNews(answer) }?.also { id -> claiming = id }
+            installId?.takeIf { id -> id != claiming && isNews(answer) }?.also { id -> claiming = id }
         } ?: return
         try {
             send(id, answer, generation)
@@ -132,13 +138,12 @@ internal class LateClaims(private val core: Core) : ClaimsSlot {
             timeoutMs = REQUEST_TIMEOUT_MS,
             body = {
                 // The server may have lost this install a moment ago. The next registration asks the stores itself.
-                if (it.installId != id) throw AdtoError(AdtoError.Type.UNKNOWN, "The install is registered again")
+                if (installId != id) throw AdtoError(AdtoError.Type.UNKNOWN, "The install is registered again")
                 claimBody(answer, saved?.current?.attempt)
             },
         )
         val verdict = try {
-            val reply = core.api.report(request, generation) ?: return
-            if (!reply.isFromAdto) throw notFromAdto(request)
+            val reply = core.api.report(request, generation)?.fromAdto(request) ?: return
             reply.body.toInstall()
         } catch (e: AdtoError) {
             if (e.statusCode != 404 || isFromElsewhere(e)) {
@@ -154,7 +159,7 @@ internal class LateClaims(private val core: Core) : ClaimsSlot {
 
     private fun claimed(id: String, answer: ReferrerAnswer, verdict: AdtoInstall?) {
         // It says nothing about an install that took the place of this one.
-        if (core.installId != id) return
+        if (installId != id) return
         val isOver = answer.isFinal || verdict == null
         saved?.update {
             if (isOver) it.copy(referrerClaimed = true, referrerStatus = answer.status) else it.copy(referrerSent = true)

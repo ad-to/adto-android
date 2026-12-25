@@ -59,7 +59,11 @@ public object Adto {
         sdk.askOr(false, callback) { core, reply -> reply.success(core.enabled) }
     }
 
-    /** Names the signed-in customer. A repeat with the same values sends nothing. */
+    /**
+     * Names the signed-in customer. A repeat with the same values sends nothing,
+     * except the first one after `setEnabled(true)` turned collection on: what
+     * was reported before that may be too old to be sent.
+     */
     @JvmStatic
     public fun identify(user: AdtoUser) {
         // No customer is not a logout.
@@ -83,7 +87,7 @@ public object Adto {
     /**
      * Records a custom event. [data] may hold strings, numbers, booleans, dates,
      * enums, lists and maps; anything else is left out. It is copied before
-     * this returns.
+     * this returns. An event whose data is too large is not sent at all.
      */
     @JvmStatic
     @JvmOverloads
@@ -211,12 +215,34 @@ public object Adto {
     @JvmStatic
     public val currentInstall: AdtoInstall? get() = sdk.audience.currentInstall
 
-    /** The install's attribution, from memory or the server. Null if the server knows no install. */
+    /**
+     * The install's attribution, from memory or the server. Null if the server
+     * knows no install. While collection is off the server is not asked, so it is
+     * null unless this process has the answer already. Needs no screen.
+     *
+     * It does not wait for the registration: until the install is registered this is
+     * null, or the answer about an earlier install on this phone. At the first launch
+     * use [addInstallListener] or [currentInstall].
+     *
+     * Fails with an [AdtoError] when the server cannot be reached, refuses, or gives
+     * an answer that cannot be read, and when the SDK has not started.
+     */
     @JvmStatic
     @JvmSynthetic
     public suspend fun getAttributionData(): AdtoInstall? = sdk.ask { core, reply -> core.attribution(reply) }
 
-    /** The install's attribution, from memory or the server. Null if the server knows no install. */
+    /**
+     * The install's attribution, from memory or the server. Null if the server
+     * knows no install. While collection is off the server is not asked, so it is
+     * null unless this process has the answer already. Needs no screen.
+     *
+     * It does not wait for the registration: until the install is registered this is
+     * null, or the answer about an earlier install on this phone. At the first launch
+     * use [addInstallListener] or [currentInstall].
+     *
+     * Fails with an [AdtoError] when the server cannot be reached, refuses, or gives
+     * an answer that cannot be read, and when the SDK has not started.
+     */
     @JvmStatic
     public fun getAttributionData(callback: AdtoCallback<AdtoInstall?>) {
         sdk.ask(callback) { core, reply -> core.attribution(reply) }
@@ -258,7 +284,12 @@ public object Adto {
         sdk.ask(callback, unlessNull(username, slug) { core, reply -> core.links.resolveLink(username, slug, reply) })
     }
 
-    /** What is set up wrongly: start errors, key, package, link domains. */
+    /**
+     * What is set up wrongly: start errors, key, package, link domains. Never
+     * fails and sends nothing, so it works with collection off too. It compares
+     * the app with the settings that the SDK last got from the server, and says
+     * so when there are none: the SDK asks for them after the first screen.
+     */
     @JvmStatic
     @JvmSynthetic
     public suspend fun diagnostics(): AdtoDiagnostics {
@@ -266,7 +297,12 @@ public object Adto {
         return sdk.askOr(sdk.startReport()) { core, reply -> core.diagnostics(reply) }
     }
 
-    /** What is set up wrongly: start errors, key, package, link domains. */
+    /**
+     * What is set up wrongly: start errors, key, package, link domains. Never
+     * fails and sends nothing, so it works with collection off too. It compares
+     * the app with the settings that the SDK last got from the server, and says
+     * so when there are none: the SDK asks for them after the first screen.
+     */
     @JvmStatic
     public fun diagnostics(callback: AdtoCallback<AdtoDiagnostics>) {
         val sdk = sdk
