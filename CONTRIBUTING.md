@@ -67,12 +67,17 @@ folder, or its path in `FLUTTER_ADTO_REPO`.
 - **The event queue** (`EventQueue`) keeps each event as one line of text and changes no line it did not
   write. `EventSender` sends a batch. A file that cannot be read is left alone, and read again when the app
   comes to the screen.
+- **The registration of the install** (`InstallRegistrar`). One try runs at a time. It reads the phone, sends
+  the registration, at most twice, and saves how it ended in the install's own file (`InstallStateStore`).
+  All tries of an install carry the same `install_attempt_id`, so the server counts one, also when an
+  answer got lost. Never make a new one for a retry. The next try comes after a pause, when a connection
+  is back, or at the next start, and tries stop after two weeks.
 - **Slots** (`Slots.kt`) are the parts that `Core` calls without knowing their code. `Wiring` says
   which code fills each one.
 - **Seams** (`Seams.kt` and `Device`) are the way to the network, the clock, the disk and the phone. No
   test uses the real ones, except the tests of those.
 - **Tests** run the whole SDK through `Harness`. `WorkingSlots` stands in for the parts that a test is
-  not about.
+  not about. `installHarness()` has the real registration of the install instead.
 
 ## Rules
 
