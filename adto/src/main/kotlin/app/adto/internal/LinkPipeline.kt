@@ -108,7 +108,7 @@ internal class LinkPipeline(
 
     private var launchKnown = false
     private var launch: ArrivedLink? = null
-    private val launchQuestions = mutableListOf<Reply<AdtoLinkClick?>>()
+    private val launchQuestions = ArrayDeque<Reply<AdtoLinkClick?>>()
 
     /** The app has it from `getInitialLink`. */
     private var readByApp: AdtoLinkClick? = null
@@ -136,6 +136,8 @@ internal class LinkPipeline(
         if (url == null || url.scheme.isEmpty() || isSignInCallback(url)) return link.end(null)
         waiting += link
         handleWaiting()
+        // A process can run for days without a screen. Whoever asked about the oldest one still gets an answer.
+        if (waiting.size > MAX_WAITING) finish(waiting.removeFirst())
     }
 
     override fun linksReady() {
@@ -305,18 +307,22 @@ internal class LinkPipeline(
         if (launchKnown) return
         launchKnown = true
         launch = link
-        launchQuestions.forEach(::initialLink)
-        launchQuestions.clear()
+        if (link == null) answerLaunchQuestions() else link.whenDone { answerLaunchQuestions() }
     }
 
     override fun initialLink(reply: Reply<AdtoLinkClick?>) {
-        if (!launchKnown) {
-            launchQuestions += reply
-            return
-        }
-        val link = launch ?: return reply.success(null)
-        link.whenDone { click ->
-            if (click != null) {
+        launchQuestions += reply
+        if (launchQuestions.size > MAX_WAITING) launchQuestions.removeFirst().success(null)
+        answerLaunchQuestions()
+    }
+
+    private fun answerLaunchQuestions() {
+        val link = launch
+        if (!launchKnown || link?.isDone == false) return
+        val click = link?.click
+        while (true) {
+            val reply = launchQuestions.removeFirstOrNull() ?: return
+            if (link != null && click != null) {
                 readByApp = click
                 if (held?.click === click) held = null
                 passArrival(link.number)
@@ -337,5 +343,8 @@ internal class LinkPipeline(
 
         const val LAUNCH_WAIT_MS = 1500L
         const val MAX_PARKED = 10
+
+        /** Of links, and of questions about the launch link. The oldest ones make room. */
+        const val MAX_WAITING = 50
     }
 }

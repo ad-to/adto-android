@@ -109,6 +109,45 @@ class LinkTests {
     }
 
     @Test
+    fun `the fifty newest links wait for the first screen, and who asked about an older one gets an answer`() {
+        h.start()
+        val initial = h.call { Adto.getInitialLink() }
+        val activity = h.starts.activityCreated(FakeAppStarts.link(spring))
+        val inApp = h.call { Adto.handleUrl(summer) }
+        h.settle()
+        for (i in 1..48) h.tap("https://demo.adto.app/link$i")
+        h.settle()
+        assertFalse(initial.isDone)
+        h.tap("https://demo.adto.app/link49")
+        h.settle()
+        assertTrue(initial.isDone)
+        assertFalse(inApp.isDone)
+        h.tap("https://demo.adto.app/link50")
+        h.settle()
+        assertTrue(inApp.isDone)
+        assertEquals(listOf(null, null), listOf(initial.result, inApp.result))
+        h.starts.started(activity)
+        assertEquals((1..50).map { "link$it" }, heard())
+    }
+
+    @Test
+    fun `the fifty newest questions about the launch link wait, and an older one gets an answer`() {
+        h.start()
+        val questions = List(51) { h.call { Adto.getInitialLink() } }
+        h.settle()
+        assertEquals(listOf(questions.first()), questions.filter { it.isDone })
+        assertNull(questions.first().result)
+        // The link is known now, and waits for the screen: the same number holds.
+        val activity = h.starts.activityCreated(FakeAppStarts.link(spring))
+        val last = h.call { Adto.getInitialLink() }
+        h.settle()
+        assertEquals(questions.take(2), questions.filter { it.isDone })
+        h.starts.started(activity)
+        h.settle()
+        assertEquals(List(50) { "spring" }, (questions.drop(2) + last).map { it.result?.slug })
+    }
+
+    @Test
     fun `two taps on one link are two, also when both waited`() {
         h.start()
         h.tap(spring)
