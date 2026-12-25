@@ -279,6 +279,19 @@ class ConsentTests {
     }
 
     @Test
+    fun `a choice that is read at the first screen starts the work once, as every first screen does`() {
+        h.wiring = slots.wiring
+        h.storage.put(StateFile.SDK_STATE, """{"enabled":true}""")
+        h.storage.failReads += StateFile.SDK_STATE
+        h.start()
+        h.settle()
+        h.storage.failReads.clear()
+        h.starts.open()
+        h.settle()
+        assertEquals(listOf("links ready", "install on SCREEN", "links on SCREEN"), slots.calls)
+    }
+
+    @Test
     fun `without a choice, collection off by default keeps the events and sends nothing`() {
         launch(Harness.config().enabled(false).build())
         Adto.trackEvent("x")

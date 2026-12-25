@@ -112,16 +112,20 @@ internal class Consent(private val core: Core) {
         if (state.denied) core.reportNoLinkUntilNow()
         val wasOn = state.enabled
         state.allow()
-        if (!wasOn) core.collectAfterFirstScreen(Cause.YES)
+        if (!wasOn) core.onYes()
         reply.end(null)
     }
 
-    /** The app is on the screen again. A choice that could not be read may be readable now. */
-    fun readAgain() {
-        if (!state.unreadable || answered || !state.read()) return
+    /**
+     * The app is on the screen. A choice that could not be read may be readable
+     * now: true when it is. It starts nothing.
+     */
+    fun readAgain(): Boolean {
+        if (!state.unreadable || answered || !state.read()) return false
         // It may have been a no while they came.
         core.reportNoLinkUntilNow()
-        if (state.denied) discardLeftovers() else if (state.enabled) core.collectAfterFirstScreen(Cause.REREAD)
+        if (state.denied) discardLeftovers()
+        return true
     }
 
     private fun Reply<Unit>.end(failure: String?) =

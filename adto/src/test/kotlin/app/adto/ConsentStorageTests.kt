@@ -499,6 +499,32 @@ class ConsentStorageTests {
     }
 
     @Test
+    fun `the first screen reads a choice that could not be read before it`() {
+        // The system can start the app before the user has unlocked the phone.
+        for (choice in listOf(savedCustomer, savedNo)) {
+            leave(choice)
+            lock()
+            val clicks = mutableListOf<String>()
+            h.relaunch(config)
+            Adto.addLinkClickListener { clicks += it.slug }
+            link("spring")
+            assertFalse(enabled())
+            unlock()
+            h.starts.open()
+            h.settle()
+            assertEquals("the link goes to the app all the same", listOf("spring"), clicks)
+            assertEquals("and is not reported", 0, opens.size)
+            if (choice == savedNo) {
+                assertEquals("", queue)
+                assertSilent()
+            } else {
+                assertTrue(enabled())
+                assertTrue("old_event" in sentEvents)
+            }
+        }
+    }
+
+    @Test
     fun `each return reads once, until one can`() {
         lockedStart(savedCustomer)
         h.storage.log.clear()
