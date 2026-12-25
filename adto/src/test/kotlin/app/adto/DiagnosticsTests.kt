@@ -7,6 +7,7 @@ import app.adto.testing.Fixtures
 import app.adto.testing.Harness
 import app.adto.testing.installHarness
 import app.adto.testing.open
+import app.adto.testing.reopen
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -235,6 +236,22 @@ class DiagnosticsTests {
         assertFalse(found.isDone)
         h.advance(1)
         assertEquals("the rest is compared all the same", all, found.result.warnings)
+    }
+
+    @Test
+    fun `reads that never end hold it only until their limit, also while the stores are stuck`() {
+        val h = opened(Harness.config().build())
+        val all = ask(h).warnings
+        h.storage.put(StateFile.INSTALL, h.storage.text(StateFile.INSTALL)!!.replace("\"referrer_claimed\":true", "\"referrer_claimed\":false"))
+        h.device.stuck += listOf("appInfo", "domainVerification", "storeReferrers")
+        h.reopen()
+        h.advance(10_000)
+        assertTrue("the stores are asked", "storeReferrers" in h.device.reads)
+        repeat(2) {
+            val found = h.call { Adto.diagnostics() }
+            h.advance(1500)
+            assertEquals(all, found.result.warnings)
+        }
     }
 
     @Test

@@ -43,8 +43,8 @@ internal class Diagnostics(private val core: Core) {
     }
 
     private suspend fun MutableList<String>.compare(settings: SdkSettings) = coroutineScope {
-        val packageName = async { withTimeoutOrNull(READ_WAIT_MS) { core.deviceValues.appInfo().packageName } }
-        val appLinks = async { withTimeoutOrNull(READ_WAIT_MS) { device.domainVerification() } }
+        val packageName = async { inTime { core.deviceValues.appInfo().packageName } }
+        val appLinks = async { inTime { device.domainVerification() } }
 
         val expected = config.environment
         if (expected != null && expected != settings.environment) {
@@ -67,6 +67,16 @@ internal class Diagnostics(private val core: Core) {
         for (domain in settings.linkHosts) appLinkProblem(domain, states[domain])?.let(::add)
     }
 
+    /** Null when the phone takes longer. The read is a job of its own, because one that is stuck may not end with the wait for it. */
+    private suspend fun <T> inTime(read: suspend () -> T): T? {
+        val reading = core.jobs.async { read() }
+        try {
+            return withTimeoutOrNull(READ_WAIT_MS) { reading.await() }
+        } finally {
+            reading.cancel()
+        }
+    }
+
     private fun appLinkProblem(domain: String, state: String?): String? = when (state) {
         "verified" -> null
         null -> "Android App Links: $domain is not declared in the manifest intent filter."
@@ -79,9 +89,6 @@ internal class Diagnostics(private val core: Core) {
 
     private companion object {
         const val SETTINGS_WAIT_MS = 2500L
-
-        /** For what the phone has to tell. */
-        const val READ_WAIT_MS = 1500L
 
         const val NO_SETTINGS = "The app could not be compared with the dashboard: the SDK has no settings from the server yet. " +
             "It asks for them after the first screen, while collection is on."
