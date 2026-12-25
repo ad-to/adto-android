@@ -25,8 +25,13 @@ public object Adto {
 
     /**
      * Turns collection on or off and saves the choice. Throws [AdtoError] if an
-     * opt-out could not be saved or finished. Cancelling the caller does not
-     * take the choice back.
+     * opt-out could not be saved or finished, or if a yes could not delete the
+     * events from before it. While the app keeps running, the SDK tries that
+     * again when the user comes back to it.
+     *
+     * A yes also fails while an earlier opt-out is not finished. Then only the
+     * opt-out is tried again: call `setEnabled(true)` again later. Cancelling the
+     * caller does not take the choice back.
      */
     @JvmStatic
     @JvmSynthetic
@@ -34,7 +39,7 @@ public object Adto {
         sdk.ask { core, reply -> core.setEnabled(enabled, reply) }
     }
 
-    /** Turns collection on or off and saves the choice. Fails if an opt-out could not be saved or finished. */
+    /** Turns collection on or off and saves the choice. [completion] gets an error where the other `setEnabled` throws one. */
     @JvmStatic
     public fun setEnabled(enabled: Boolean, completion: AdtoCompletion?) {
         sdk.ask(completion?.asCallback()) { core, reply -> core.setEnabled(enabled, reply) }

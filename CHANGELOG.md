@@ -22,7 +22,8 @@ The first version will be 1.0.0-beta.1. Nothing is published yet.
 - The saved choice about collection, in the same files as the Flutter SDK. A choice that cannot be
   read counts as a no until it can be read or the app answers again.
 - `setEnabled(false)` stops what runs, deletes the stored events and forgets the customer, and reports
-  an error when that could not be saved.
+  an error when that could not be saved. While the app keeps running, that is tried again when
+  the user comes back to it.
 - The queue of events on the phone, which outlives the app's process, and its sender.
 - The SDK sees when the app is on the screen. Without a screen it registers and reports nothing new.
 - The links that open the app: `linkClicks`, `addLinkClickListener`, `getInitialLink`, `onNewIntent` and
