@@ -25,6 +25,7 @@ internal class FakeDevice : Device {
 
     /** Whether the app was opened before the SDK started. */
     var onScreen = false
+    var releaseBuild = false
     var languageValue: String? = "en_US"
     var osVersionValue: String? = "15"
     var deviceIdValue: String? = "0123456789abcdef"
@@ -83,6 +84,7 @@ internal class FakeDevice : Device {
 
     override fun isMainProcess() = mainProcess
     override fun isOnScreen() = onScreen
+    override fun isReleaseBuild() = releaseBuild
     override fun language() = languageValue
     override fun osVersion() = osVersionValue
     override fun stateFolder() = stateFolderValue

@@ -16,6 +16,7 @@ import android.content.ContentValues
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.content.pm.Signature
 import android.content.pm.SigningInfo
@@ -358,6 +359,15 @@ class AndroidDeviceTest {
         companion object {
             val asked = mutableListOf<String>()
         }
+    }
+
+    @Test
+    fun `a build that can be debugged is no release`() {
+        val app = context.applicationInfo
+        app.flags = app.flags or ApplicationInfo.FLAG_DEBUGGABLE
+        assertFalse(device.isReleaseBuild())
+        app.flags = app.flags and ApplicationInfo.FLAG_DEBUGGABLE.inv()
+        assertTrue(device.isReleaseBuild())
     }
 
     @Test

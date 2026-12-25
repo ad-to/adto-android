@@ -34,6 +34,9 @@ internal interface Device {
      */
     fun isOnScreen(): Boolean
 
+    /** Whether the app is built for its users: no debugger can be attached. True when Android does not say. */
+    fun isReleaseBuild(): Boolean
+
     /** The user's first language as `en_US` or `zh_Hans_CN`, in the codes of today (`he`, not `iw`). */
     fun language(): String?
 

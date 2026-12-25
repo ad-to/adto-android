@@ -209,12 +209,20 @@ public object Adto {
     @JvmStatic
     public val currentInstall: AdtoInstall? get() = sdk.audience.currentInstall
 
-    /** The install's attribution, from memory or the server. Null if the server knows no install. */
+    /**
+     * The install's attribution, from memory or the server. Null if the server
+     * knows no install. While collection is off the server is not asked, so it is
+     * null unless this process has the answer already. Needs no screen.
+     */
     @JvmStatic
     @JvmSynthetic
     public suspend fun getAttributionData(): AdtoInstall? = sdk.ask { core, reply -> core.attribution(reply) }
 
-    /** The install's attribution, from memory or the server. Null if the server knows no install. */
+    /**
+     * The install's attribution, from memory or the server. Null if the server
+     * knows no install. While collection is off the server is not asked, so it is
+     * null unless this process has the answer already. Needs no screen.
+     */
     @JvmStatic
     public fun getAttributionData(callback: AdtoCallback<AdtoInstall?>) {
         sdk.ask(callback) { core, reply -> core.attribution(reply) }
@@ -256,7 +264,12 @@ public object Adto {
         sdk.ask(callback, unlessNull(username, slug) { core, reply -> core.links.resolveLink(username, slug, reply) })
     }
 
-    /** What is set up wrongly: start errors, key, package, link domains. */
+    /**
+     * What is set up wrongly: start errors, key, package, link domains. Never
+     * fails and sends nothing, so it works with collection off too. It compares
+     * the app with the settings that the SDK last got from the server, and says
+     * so when there are none: the SDK asks for them after the first screen.
+     */
     @JvmStatic
     @JvmSynthetic
     public suspend fun diagnostics(): AdtoDiagnostics {
@@ -264,7 +277,12 @@ public object Adto {
         return sdk.askOr(sdk.startReport()) { core, reply -> core.diagnostics(reply) }
     }
 
-    /** What is set up wrongly: start errors, key, package, link domains. */
+    /**
+     * What is set up wrongly: start errors, key, package, link domains. Never
+     * fails and sends nothing, so it works with collection off too. It compares
+     * the app with the settings that the SDK last got from the server, and says
+     * so when there are none: the SDK asks for them after the first screen.
+     */
     @JvmStatic
     public fun diagnostics(callback: AdtoCallback<AdtoDiagnostics>) {
         val sdk = sdk
