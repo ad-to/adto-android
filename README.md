@@ -9,8 +9,8 @@ the user has to install the app first. It tells you which link brought each inst
 purchases and other events.
 
 > [!IMPORTANT]
-> **Not released yet.** The SDK was tried on an Android emulator against the live AdTo server, but not on real
-> phones or with an install from a store. The API can still change. For Flutter and React Native apps use
+> **This is a beta.** The SDK was tried against the live AdTo server on an Android emulator and on a real phone with
+> Android 13, but not yet with an install from a store. The API can still change. For Flutter and React Native apps use
 > [flutter_adto](https://github.com/ad-to/flutter_adto) and
 > [react-native-adto](https://github.com/ad-to/react-native-adto).
 
@@ -30,37 +30,29 @@ An app that moves from our Flutter SDK to this one keeps its install.
 
 ## Install
 
-The SDK is not in a public Maven repository yet. A one-line install comes with the first release. Until then, build it
-on your computer. You need JDK 17 or later and the Android SDK with platform 36. Set `ANDROID_HOME` to your Android SDK
-first. On a Mac that is usually `export ANDROID_HOME=~/Library/Android/sdk`.
-
-```bash
-git clone https://github.com/ad-to/adto-android.git
-cd adto-android
-./gradlew :adto:publishToMavenLocal
-```
-
-This puts the SDK in your computer's own Maven folder, `~/.m2`. Let your app look there, in `settings.gradle.kts`:
+Add our Maven repository to your app, in `settings.gradle.kts`. Only the SDK comes from there. What it needs comes
+from Google and Maven Central:
 
 ```kotlin
 dependencyResolutionManagement {
     repositories {
-        mavenLocal { content { includeGroup("app.adto") } }
         google()
         mavenCentral()
+        maven {
+            url = uri("https://maven.adto.app")
+            content { includeGroup("app.adto") }
+        }
     }
 }
 ```
 
-Then add it in the app's `build.gradle.kts`. The version is the one in `gradle.properties` of your clone:
+Then add the SDK in the app's `build.gradle.kts`:
 
 ```kotlin
 dependencies {
     implementation("app.adto:adto-android:1.0.0-beta.1")
 }
 ```
-
-For a newer commit, run `git pull` and publish again. Every computer that builds your app needs this step.
 
 ## Setup
 
