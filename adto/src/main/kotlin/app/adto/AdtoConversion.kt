@@ -54,7 +54,7 @@ public class AdtoConversion private constructor(builder: Builder) {
         /** The store's id. With it, a purchase that is reported twice counts once. */
         public fun transactionId(value: String?): Builder = apply { transactionId = value }
 
-        /** For a renewal: the id of the subscription's first purchase. */
+        /** On Google Play: the whole purchase token. It stays the same when a subscription renews. */
         public fun originalTransactionId(value: String?): Builder = apply { originalTransactionId = value }
 
         public fun store(value: AdtoStore?): Builder = apply { store = value }

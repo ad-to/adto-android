@@ -106,7 +106,6 @@ public abstract interface class app/adto/AdtoCancellable {
 }
 
 public final class app/adto/AdtoClickParams {
-	public fun <init> ()V
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getAdgroup ()Ljava/lang/String;
 	public final fun getCampaign ()Ljava/lang/String;
@@ -133,7 +132,6 @@ public abstract interface class app/adto/AdtoCompletion {
 }
 
 public final class app/adto/AdtoConfig {
-	public static final field SHOWN_OF_KEY I
 	public synthetic fun <init> (Lapp/adto/AdtoConfig$Builder;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun getApiKey ()Ljava/lang/String;
 	public final fun getBaseUrl ()Ljava/lang/String;
@@ -196,7 +194,6 @@ public final class app/adto/AdtoConversion$Builder {
 }
 
 public final class app/adto/AdtoDeferredRoute {
-	public fun <init> ()V
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getClickParams ()Lapp/adto/AdtoClickParams;
 	public final fun getClickedAt ()Ljava/util/Date;

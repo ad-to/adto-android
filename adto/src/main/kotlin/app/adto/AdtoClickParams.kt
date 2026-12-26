@@ -5,7 +5,8 @@ import app.adto.internal.describe
 /** What the address of a tapped link carried. */
 public class AdtoClickParams internal constructor(
     /** The route to open in the app, from `adto_deeplink`. */
-    public val deepLink: String? = null,
+    // No default: with one for every value, Java would see a public empty constructor.
+    public val deepLink: String?,
     public val label: String? = null,
     public val campaign: String? = null,
     public val adgroup: String? = null,

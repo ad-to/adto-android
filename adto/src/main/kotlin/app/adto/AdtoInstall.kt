@@ -112,7 +112,8 @@ public class AdtoInstallLink internal constructor(
 
 /** Where to take a new user. */
 public class AdtoDeferredRoute internal constructor(
-    public val username: String? = null,
+    // No default: with one for every value, Java would see a public empty constructor.
+    public val username: String?,
     public val slug: String? = null,
     /** The route to open, such as `voucher?code=X`. */
     public val deepLink: String? = null,
