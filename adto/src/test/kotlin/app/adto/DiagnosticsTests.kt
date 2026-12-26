@@ -2,6 +2,7 @@ package app.adto
 
 import app.adto.device.StateFile
 import app.adto.internal.Json
+import app.adto.internal.SDK_IDENTITY
 import app.adto.internal.TransportFailure
 import app.adto.testing.Fixtures
 import app.adto.testing.Harness
@@ -290,7 +291,7 @@ class DiagnosticsTests {
             ask(h)
             return h.log.debugged.last { it.startsWith("Diagnostics") }
         }
-        val sdk = "Diagnostics: adto-android/1.0.0-beta.1"
+        val sdk = "Diagnostics: $SDK_IDENTITY"
         h.start(Harness.config().enabled(false).build())
         assertEquals("$sdk, collection is off until the app calls setEnabled(true), no registered install is known, no settings from the server, 1 warnings", state())
         h.setEnabled(true)

@@ -5,9 +5,9 @@ All notable changes to the AdTo Android SDK are listed here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.0.0-beta.1] - Unreleased
 
-The first version will be 1.0.0-beta.1. Nothing is published yet. The SDK was tried on an emulator
+The first version. Nothing is published yet. The SDK was tried on an emulator
 against the live AdTo server, and not on a real phone.
 
 ### Added
