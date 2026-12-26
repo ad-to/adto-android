@@ -44,7 +44,8 @@ internal class EventSender(private val core: Core) {
                 status == null -> BatchOutcome.KEEP
                 // It has them, though its answer could not be read.
                 status in ACCEPTED -> BatchOutcome.SENT
-                shouldDropEventBatch(status) -> BatchOutcome.REFUSED
+                // The no of a login page or a gateway is not AdTo's.
+                shouldDropEventBatch(status) && !isFromElsewhere(e) -> BatchOutcome.REFUSED
                 else -> BatchOutcome.KEEP
             }
         }

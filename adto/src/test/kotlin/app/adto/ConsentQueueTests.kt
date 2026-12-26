@@ -2,6 +2,7 @@ package app.adto
 
 import app.adto.device.StateFile
 import app.adto.internal.Core
+import app.adto.internal.EventQueue
 import app.adto.internal.NoInstall
 import app.adto.internal.Wiring
 import app.adto.internal.asObject
@@ -74,6 +75,27 @@ class ConsentQueueTests {
             flush()
             assertTrue(page, "\"x\"" in stored)
             h.onLine { it.events.clear() }
+        }
+    }
+
+    @Test
+    fun `an answer that is not from AdTo keeps a batch for the next flush, whatever its status is`() {
+        launch()
+        for (status in listOf(200, 302, 400, 403, 404, 413, 503)) {
+            val before = batches.size
+            h.transport.answer = { FakeTransport.Answer(status, "<html>Sign in</html>", fromServer = false) }
+            Adto.trackEvent("x")
+            assertTrue(flush().isDone)
+            assertEquals("$status", 1, batches.size - before)
+            assertTrue("$status", "\"x\"" in stored)
+            h.advance(EventQueue.TICK_MS)
+            assertEquals("$status: once in each tick", 2, batches.size - before)
+            assertTrue("$status", "\"x\"" in stored)
+            // The same refusal from AdTo itself is for good.
+            h.transport.answer = { FakeTransport.Answer(403, "{}") }
+            h.advance(EventQueue.TICK_MS)
+            assertEquals("$status", 3, batches.size - before)
+            assertFalse("$status", "\"x\"" in stored)
         }
     }
 
