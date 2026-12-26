@@ -354,6 +354,7 @@ A new user taps your link, installs the app and opens it. The SDK registers the 
 import app.adto.Adto
 
 // A new listener first gets the current answer again, so remember that the link was opened.
+// Save this (SharedPreferences) if it must hold after a restart too.
 private var hasOpenedInstallLink = false
 
 suspend fun followInstall(showScreen: (String) -> Unit) {
