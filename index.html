@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>AdTo Maven repository</title>
+<style>
+  body { font: 16px/1.6 system-ui, sans-serif; max-width: 40rem; margin: 10vh auto; padding: 0 1.25rem; color: #141414; }
+  pre { background: #f5f5f5; padding: 1rem; border-radius: 12px; overflow-x: auto; font-size: 14px; }
+  a { color: #c2410c; }
+</style>
+</head>
+<body>
+<h1>AdTo Maven repository</h1>
+<p>This is where Gradle downloads the AdTo SDK for Android. Add it in <code>settings.gradle.kts</code>:</p>
+<pre>maven {
+    url = uri("https://maven.adto.app")
+    content { includeGroup("app.adto") }
+}</pre>
+<p>The guide, the versions and the source code are on <a href="https://github.com/ad-to/adto-android">GitHub</a>.</p>
+</body>
+</html>
