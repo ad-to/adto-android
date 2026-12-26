@@ -106,6 +106,28 @@ class ReleaseTest(unittest.TestCase):
         (self.module / "1.0.0").rename(self.module.parent / "gone")
         self.fails("differ: ['1.0.0']", self.add, "1.0.1")
 
+    def test_a_repository_with_a_folder_that_is_no_version_gets_no_new_one(self):
+        self.add("1.0.0")
+        (self.module / "9.9.9").mkdir()
+        self.fails("differ: ['9.9.9']", self.add, "1.0.1")
+
+    def test_every_checksum_is_compared(self):
+        for name in release.CHECKSUMS:
+            new = self.built("1.0.0")
+            next((new / release.MODULE / "1.0.0").glob(f"*.pom.{name}")).write_text("0")
+            self.fails("does not match its", release.add, self.root, new, self.repo)
+
+    def test_the_sum_changes_with_a_file_and_with_a_name(self):
+        new = self.built("1.0.0")
+        before = release.tree_sum(new)
+        self.assertEqual(before, release.tree_sum(self.built("1.0.0")))
+        pom = next((new / release.MODULE / "1.0.0").glob("*.pom"))
+        pom.rename(pom.with_name("other"))
+        self.assertNotEqual(before, release.tree_sum(new))
+        pom.with_name("other").rename(pom)
+        pom.write_text("other")
+        self.assertNotEqual(before, release.tree_sum(new))
+
     def test_check_compares_the_tag_the_version_the_changelog_and_main(self):
         def git(*args):
             subprocess.run(["git", "-C", self.root, "-c", "user.name=t", "-c", "user.email=t@example.com", *args],

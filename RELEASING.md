@@ -39,7 +39,13 @@ where it can be `<latest>` but never `<release>`. Gradle's `+` and `latest.relea
 | **GitHub release** | The version is published. Re-run the failed jobs, not all jobs: a second **publish** stops, because the version is there. |
 | All jobs are green, and the address does not have the version | The branch has it. Look at the host that serves the branch. |
 
-A mistake in a tagged commit that was not published: fix it on `main`, delete the tag and tag the new commit.
+A mistake in a tagged commit that was not published: cancel the run and never re-run it, because a re-run keeps its
+old commit. Fix the mistake on `main`, delete the tag, and tag the new commit as above:
+
+```bash
+git push origin :refs/tags/v1.2.3 && git tag -d v1.2.3
+```
+
 Once the branch has the version, a tag never moves.
 
 ## A bad version
@@ -62,9 +68,14 @@ as for any library without a signature.
 
 ## What the workflow needs
 
+All of this comes before the first tag.
+
 - The branch `maven`, which shares no history with `main`. The address serves its files as they are, and
   answers 404 for one that is not there.
-- The environment `maven`, only for tags `v*`, and with a reviewer.
+- The environment `maven`, only for tags `v*`, and with a reviewer. If it is not there, GitHub makes one without
+  protection, and a tag publishes at once. See what it has:
+  `gh api repos/ad-to/adto-android/environments/maven --jq .protection_rules`
 - Rules in the repository: nobody deletes or force-pushes `maven`, and only an admin makes, moves or deletes
   a tag `v*`.
-- No secret. It uses the token that GitHub gives to each run.
+- No secret. It uses the token that GitHub gives to each run. So who can write to this repository can also change what
+  is published: the rules stop mistakes, not a person with write access.

@@ -6,6 +6,7 @@
   tool/release.py notes          prints what the changelog says about this version
   tool/release.py add NEW REPO   adds the version that Gradle published to the folder NEW to the
                                  Maven repository in the folder REPO
+  tool/release.py sum FOLDER     one checksum of all files in the folder and their names
 
 `add` only ever adds: it stops when the version is there already. RELEASING.md has the whole way.
 """
@@ -132,6 +133,14 @@ def add(root, new, repo):
     print(f"added {version} to {len(there)} published before")
 
 
+def tree_sum(folder):
+    lines = sorted(f"{file.relative_to(folder)} {hashlib.sha256(file.read_bytes()).hexdigest()}\n"
+                   for file in folder.rglob("*") if file.is_file())
+    if not lines:
+        sys.exit(f"{folder} has no files")
+    return hashlib.sha256("".join(lines).encode()).hexdigest()
+
+
 def main(args):
     if args[:1] == ["check"] and len(args) <= 2:
         check(ROOT, *args[1:])
@@ -139,6 +148,8 @@ def main(args):
         print(notes(ROOT))
     elif args[:1] == ["add"] and len(args) == 3:
         add(ROOT, Path(args[1]), Path(args[2]))
+    elif args[:1] == ["sum"] and len(args) == 2:
+        print(tree_sum(Path(args[1])))
     else:
         sys.exit(__doc__)
 

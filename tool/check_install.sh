@@ -79,8 +79,9 @@ class NewApp : Application() {
 }
 EOF
 
-"$here/gradlew" -p "$app" --no-daemon --console=plain --max-workers=3 assembleDebug assembleRelease
-"$here/gradlew" -p "$app" --no-daemon --console=plain -q dependencies --configuration releaseRuntimeClasspath >"$app/tree"
+# Its own Gradle folder: with this computer's, Gradle takes a file that it has already, and never reads ours.
+"$here/gradlew" -p "$app" --gradle-user-home "$app/gradle-home" --no-daemon --console=plain --max-workers=3 assembleDebug assembleRelease
+"$here/gradlew" -p "$app" --gradle-user-home "$app/gradle-home" --no-daemon --console=plain -q dependencies --configuration releaseRuntimeClasspath >"$app/tree"
 for module in "app.adto:adto-android:$version" com.android.installreferrer:installreferrer \
   org.jetbrains.kotlin:kotlin-stdlib org.jetbrains.kotlinx:kotlinx-coroutines-android; do
   grep -qF -- "$module" "$app/tree" || { echo "the app did not get $module" >&2; exit 1; }
