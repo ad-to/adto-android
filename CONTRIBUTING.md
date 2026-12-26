@@ -92,7 +92,8 @@ folder, or its path in `FLUTTER_ADTO_REPO`.
 - **Reports of links** (`ServerLinkReports`). A link that opened the app is a click and an open, one that was
   tapped inside the app only an open. The open is saved before it is sent, so an event right after the link
   names it. When the server says that the link is not live (404 or 410), events name the newest open before
-  it that was not refused. An answer without `x-request-id` is not from AdTo and says nothing about a link.
+  it that was not refused. An answer without `x-request-id` is not from AdTo and says nothing about a link
+  or a batch of events.
 - **No report names the install of another phone.** A backup brings the SDK's files along. So
   `InstallSlot.installId` is null until the file of the install was compared with this phone, also after a try
   when the phone did not say when it got the app. A late claim and the open of a link name only that id.

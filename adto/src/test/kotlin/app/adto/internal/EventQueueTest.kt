@@ -131,6 +131,56 @@ class EventQueueTest {
         assertEquals(20, batches.single().size)
     }
 
+    /** Adds one after the other, so that each finds what became of the batch before. */
+    private fun addEach(count: Int) = repeat(count) {
+        queue { events -> events.add(event("e")) }
+        h.settle()
+    }
+
+    @Test
+    fun `after a kept batch new events wait for the next tick, or a login page would get a request for each`() {
+        started()
+        outcome = BatchOutcome.KEEP
+        addEach(60)
+        assertEquals(listOf(20), batches.map { it.size })
+        h.advance(EventQueue.TICK_MS)
+        assertEquals(2, batches.size)
+        addEach(1)
+        assertEquals("that one was kept too", 2, batches.size)
+
+        // The app's own call does not wait.
+        outcome = BatchOutcome.SENT
+        flush()
+        h.settle()
+        assertEquals(listOf(20, 60, 61), batches.map { it.size })
+        addEach(20)
+        assertEquals("a success ends the wait", listOf(20, 60, 61, 20), batches.map { it.size })
+    }
+
+    @Test
+    fun `a start ends the wait after a kept batch`() {
+        for (endsAfterTheStart in listOf(false, true)) {
+            h.relaunch()
+            batches.clear()
+            queue { it.start() }
+            outcome = BatchOutcome.KEEP
+            val answer = CompletableDeferred<Unit>().also { hold = it }
+            addEach(20)
+            if (!endsAfterTheStart) answer.complete(Unit)
+            h.settle()
+            queue { events ->
+                events.stop()
+                events.clear()
+                events.start()
+            }
+            answer.complete(Unit)
+            h.settle()
+            addEach(20)
+            assertEquals("$endsAfterTheStart", listOf(20, 20), batches.map { it.size })
+            queue { it.clear() }
+        }
+    }
+
     @Test
     fun `one batch has a hundred events at most`() {
         h.start()
