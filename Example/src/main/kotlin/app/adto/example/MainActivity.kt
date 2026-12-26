@@ -180,7 +180,7 @@ class MainActivity : Activity() {
 
     private fun resolve(link: String) {
         val address = Uri.parse(link)
-        val username = address.host?.substringBefore('.')
+        val username = usernameOf(address.host)
         val slug = address.pathSegments.firstOrNull()
         if (username == null || slug == null) return app.note("This is no link: https://<name>.adto.app/<slug>")
         answer("Resolve") { Adto.resolveLink(username, slug) }
@@ -271,3 +271,9 @@ class MainActivity : Activity() {
 
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
 }
+
+private const val LINKS = ".adto.app"
+
+/** The account whose links are on [host]. Null for one that is not AdTo's own: it does not say whose it is. */
+internal fun usernameOf(host: String?): String? =
+    host?.lowercase()?.takeIf { it.endsWith(LINKS) }?.removeSuffix(LINKS)?.ifEmpty { null }
