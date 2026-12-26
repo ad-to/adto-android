@@ -12,7 +12,8 @@ You need JDK 17 or later and the Android SDK with platform 36 (`ANDROID_HOME`, o
 
 ## Checks
 
-CI runs these on every pull request. Run them before you open one.
+CI runs these on every pull request. The two for a release run only when a file of the release changes. Run
+them before you open one.
 
 ```bash
 ./gradlew :adto:check                                 # unit tests, lint, public API, Kotlin level
@@ -24,6 +25,9 @@ tool/check_package.sh                                 # what an app gets: depend
 tool/check_r8.sh                                      # a release build keeps the store referrer classes
 
 ./gradlew :example:testDebugUnitTest :example:assembleRelease    # the sample app: its test, and it builds
+
+tool/release_test.py                                  # the release script
+tool/check_install.sh adto/build/repo                 # a new app gets the library from a Maven repository, and builds
 
 tool/sync_shared.sh --check                           # the shared files are the originals
 ```
@@ -139,8 +143,8 @@ folder, or its path in `FLUTTER_ADTO_REPO`.
   Java can give null where the type says it cannot, and nothing checks it (`-Xno-param-assertions`): a
   public function that needs the value asks `orNull` first, and `JavaNullTest` calls it with null. A call
   with a callback is answered once, on the main thread, whatever happens: `JavaAnswersTest`.
-- **Versions** are in `gradle/libs.versions.toml`, the SDK's own is in `gradle.properties`. Actions are
-  pinned by commit.
+- **Versions** are in `gradle/libs.versions.toml`, the SDK's own is in `gradle.properties` and
+  `Version.kt`. Actions are pinned by commit. [RELEASING.md](RELEASING.md) says how a version is published.
 - A bug fix starts with a test that fails without it.
 - Comments say what and why in words, without ids from an issue tracker or a plan.
 
