@@ -44,7 +44,7 @@ class AdtoTest {
         assertNull(h.now { Adto.handleUrl("https://demo.adto.app/x") })
         h.now { Adto.logout() }
         h.now { Adto.flush() }
-        assertEquals(AdtoDiagnostics(emptyList(), emptyList()), h.now { Adto.diagnostics() })
+        assertEquals(AdtoDiagnostics(listOf("Adto is not initialized. Call initialize() first."), emptyList()), h.now { Adto.diagnostics() })
         assertNull(Adto.currentInstall)
         assertEquals("those are no mistakes", 1, h.log.warnings.size)
     }

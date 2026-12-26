@@ -103,8 +103,12 @@ internal class Sdk(
         else -> error("there is no application")
     }
 
-    /** All there is to report before the start. */
-    fun startReport() = AdtoDiagnostics(startErrors.list, warnings = emptyList())
+    /** All there is to report before the start. One that was refused has said why. */
+    fun startReport(): AdtoDiagnostics {
+        val errors = startErrors.list
+        val notStarted = errors.isEmpty() && !isStarted
+        return AdtoDiagnostics(if (notStarted) listOf("Adto is not initialized. Call initialize() first.") else errors, warnings = emptyList())
+    }
 
     private val isStarted: Boolean get() = running != null
 

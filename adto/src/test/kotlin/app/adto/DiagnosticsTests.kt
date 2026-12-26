@@ -217,9 +217,18 @@ class DiagnosticsTests {
     @Test
     fun `after a start that failed there are only its errors`() {
         val h = app()
-        assertTrue(ask(h).isOk)
         h.start(AdtoConfig.Builder("").build())
         assertEquals(AdtoDiagnostics(listOf("The API key is empty. AdTo did not start."), emptyList()), ask(h))
+    }
+
+    @Test
+    fun `before the start it says that the SDK is not started, and after it no more`() {
+        val h = app()
+        val early = ask(h)
+        assertEquals(AdtoDiagnostics(listOf("Adto is not initialized. Call initialize() first."), emptyList()), early)
+        assertFalse(early.isOk)
+        h.start(good)
+        assertEquals(emptyList<String>(), ask(h).startErrors)
     }
 
     @Test
