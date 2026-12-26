@@ -442,7 +442,8 @@ Adto.trackConversion(
 
 For a refund, add `.transactionType(AdtoTransactionType.REFUND)` and pass the amount that was given back.
 
-- Events are sent every 30 seconds, or as soon as 20 wait. `Adto.flush()` sends them now.
+- Events are sent every 30 seconds, or as soon as 20 wait. After a failed send they wait for the next 30 seconds.
+  `Adto.flush()` sends them now.
 - Without a connection they wait on the phone for up to 7 days, at most 1,000 of them.
 - An event over 32 KB is dropped.
 

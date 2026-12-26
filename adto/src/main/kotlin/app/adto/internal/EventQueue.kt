@@ -10,7 +10,8 @@ import kotlinx.coroutines.launch
  * queue is started. On the line only.
  *
  * A line is kept as the text it was, whatever another version put in it. It
- * leaves the file when the server has it, or will never take it.
+ * leaves the file when the server has it, or will never take it. After a batch
+ * that has to stay, new events wait for the next tick.
  */
 internal class EventQueue(private val core: Core) {
     private class Entry(
@@ -43,6 +44,9 @@ internal class EventQueue(private val core: Core) {
     /** Started again while an older flush still waits for its end: that one sends nothing any more. */
     private var flushAgain = false
 
+    /** The last batch has to be sent again. New events do not start that before the next tick, or each of them would. */
+    private var waitsForTick = false
+
     /** Who waits for the end of the running flush. */
     private val waiting = mutableListOf<() -> Unit>()
 
@@ -69,7 +73,7 @@ internal class EventQueue(private val core: Core) {
             entries.subList(0, entries.size - MAX_EVENTS).clear()
         }
         save()
-        if (entries.size >= FLUSH_AT) flush()
+        if (entries.size >= FLUSH_AT && !waitsForTick) flush()
     }
 
     /** The newest stored event of this [type]. */
@@ -84,12 +88,14 @@ internal class EventQueue(private val core: Core) {
         if (started) return
         started = true
         flushAgain = sending
+        waitsForTick = false
         waitForTick()
     }
 
     private fun waitForTick() {
         timer = core.scheduler.after(TICK_MS) {
             waitForTick()
+            waitsForTick = false
             flush()
         }
     }
@@ -145,6 +151,8 @@ internal class EventQueue(private val core: Core) {
 
     private fun sent(batch: List<Entry>, outcome: BatchOutcome) {
         sending = false
+        // A batch from before a stop says nothing about the next one.
+        waitsForTick = outcome == BatchOutcome.KEEP && !flushAgain
         if (outcome != BatchOutcome.KEEP) {
             if (outcome == BatchOutcome.REFUSED) log.debug { "${batch.size} events are dropped: the server will not take them" }
             // These very ones: after a clear, or when too many waited, the first ones are others by now.
