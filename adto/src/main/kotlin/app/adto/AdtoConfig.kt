@@ -105,6 +105,7 @@ public class AdtoConfig private constructor(builder: Builder) {
     }
 
     private companion object {
-        const val SHOWN_OF_KEY = 8
+        // `private` here too: a constant of a private companion is public in Java.
+        private const val SHOWN_OF_KEY = 8
     }
 }

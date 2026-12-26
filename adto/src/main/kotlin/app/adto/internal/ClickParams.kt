@@ -15,7 +15,7 @@ internal fun clickParamsOf(url: String): AdtoClickParams? {
         creative = own("creative"),
         tracker = own("tracker"),
         query = tapQuery(link),
-    ).takeUnless { it == AdtoClickParams() }
+    ).takeUnless { it == AdtoClickParams(deepLink = null) }
 }
 
 private const val MAX_KEYS = 20
