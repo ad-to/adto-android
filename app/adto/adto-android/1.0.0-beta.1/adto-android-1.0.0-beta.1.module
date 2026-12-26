@@ -1,0 +1,117 @@
+{
+  "formatVersion": "1.1",
+  "component": {
+    "group": "app.adto",
+    "module": "adto-android",
+    "version": "1.0.0-beta.1",
+    "attributes": {
+      "org.gradle.status": "release"
+    }
+  },
+  "createdBy": {
+    "gradle": {
+      "version": "9.9.4"
+    }
+  },
+  "variants": [
+    {
+      "name": "releaseVariantReleaseApiPublication",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.libraryelements": "aar",
+        "org.gradle.usage": "java-api"
+      },
+      "dependencies": [
+        {
+          "group": "org.jetbrains.kotlinx",
+          "module": "kotlinx-coroutines-android",
+          "version": {
+            "requires": "1.11.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.2.21"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "adto-android-1.0.0-beta.1.aar",
+          "url": "adto-android-1.0.0-beta.1.aar",
+          "size": 724066,
+          "sha512": "990919cf20dbc060e0aa809e6d6f5c42cf75de05ff3f539cfa9b91a50bcce5c6553a4c7e62979d78c660ed21a0027b8ea8e8d1f91094e1e36f41058c013ff05d",
+          "sha256": "4a17ce99ab29372fb9c5917252292b62d94d6a3c5675ab410509911c14b804d6",
+          "sha1": "7d55feb2e9dae02bab6d544203b52eeabb9775d1",
+          "md5": "fc74adb4e257f4a21e912746d54da6e5"
+        }
+      ]
+    },
+    {
+      "name": "releaseVariantReleaseRuntimePublication",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.libraryelements": "aar",
+        "org.gradle.usage": "java-runtime"
+      },
+      "dependencies": [
+        {
+          "group": "com.android.installreferrer",
+          "module": "installreferrer",
+          "version": {
+            "requires": "2.2"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlinx",
+          "module": "kotlinx-coroutines-android",
+          "version": {
+            "requires": "1.11.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.2.21"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "adto-android-1.0.0-beta.1.aar",
+          "url": "adto-android-1.0.0-beta.1.aar",
+          "size": 724066,
+          "sha512": "990919cf20dbc060e0aa809e6d6f5c42cf75de05ff3f539cfa9b91a50bcce5c6553a4c7e62979d78c660ed21a0027b8ea8e8d1f91094e1e36f41058c013ff05d",
+          "sha256": "4a17ce99ab29372fb9c5917252292b62d94d6a3c5675ab410509911c14b804d6",
+          "sha1": "7d55feb2e9dae02bab6d544203b52eeabb9775d1",
+          "md5": "fc74adb4e257f4a21e912746d54da6e5"
+        }
+      ]
+    },
+    {
+      "name": "releaseVariantReleaseSourcePublication",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.usage": "java-runtime"
+      },
+      "files": [
+        {
+          "name": "adto-android-1.0.0-beta.1-sources.jar",
+          "url": "adto-android-1.0.0-beta.1-sources.jar",
+          "size": 136645,
+          "sha512": "9a8aece0dc36931d28de0b526a41d4ee2d51859fdcf0f5faa7f2cb64bfecbe33b04fcaac4f2704820156b091d30957a3d46511710d5f307b087135f94237f51a",
+          "sha256": "d275b9acba66098e5a777e5f0fe07440106991bdeec8b3f54b58ba4ee0e799d3",
+          "sha1": "126ec7acd678d106790afdb0d28b38b71868a4dc",
+          "md5": "e359de6bdf65be17407c59e50cf4bd4a"
+        }
+      ]
+    }
+  ]
+}
