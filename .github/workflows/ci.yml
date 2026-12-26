@@ -90,5 +90,5 @@ jobs:
       # With and without the Samsung and Xiaomi libraries.
       - run: ./gradlew :r8-check:assembleRelease --console=plain
       - run: tool/check_r8.sh
-      # The sample app still builds, without a key.
-      - run: ./gradlew :example:assembleRelease --console=plain
+      # The sample app's test, and that it still builds without a key.
+      - run: ./gradlew :example:testDebugUnitTest :example:assembleRelease --console=plain

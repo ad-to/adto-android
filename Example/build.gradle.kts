@@ -60,4 +60,5 @@ android {
 
 dependencies {
     implementation(project(":adto"))
+    testImplementation(libs.junit)
 }

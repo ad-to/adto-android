@@ -23,7 +23,7 @@ tool/check_package.sh                                 # what an app gets: depend
 ./gradlew :r8-check:assembleRelease
 tool/check_r8.sh                                      # a release build keeps the store referrer classes
 
-./gradlew :example:assembleRelease                    # the sample app builds
+./gradlew :example:testDebugUnitTest :example:assembleRelease    # the sample app: its test, and it builds
 
 tool/sync_shared.sh --check                           # the shared files are the originals
 ```
