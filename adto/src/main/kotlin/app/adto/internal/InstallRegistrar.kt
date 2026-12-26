@@ -190,6 +190,7 @@ internal class InstallRegistrar(private val core: Core) : InstallSlot {
             )
         }
         core.state.setInstallId(end.installId)
+        log.debug { "The install is registered" }
         core.deliver(end.install)
         if (goesOn) core.claims.afterRegistered(outcome, generation)
     }

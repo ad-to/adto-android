@@ -69,6 +69,8 @@ class InstallRetryTests {
         assertEquals(INSTALL_ID, Adto.currentInstall?.installId)
         assertEquals(INSTALL_ID, h.onLine { it.state.installId })
         assertTrue(h.onLine { it.install.registeredThisProcess })
+        assertEquals("the log says it once", 1, h.log.debugged.count { it == "The install is registered" })
+        assertEquals("and does not name it", emptyList<String>(), h.log.debugged.filter { INSTALL_ID in it })
         val saved = h.savedInstall!!
         assertEquals("tracked", saved["status"])
         assertEquals(INSTALL_ID, saved["install_id"])
