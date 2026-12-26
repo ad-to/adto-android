@@ -176,7 +176,8 @@ public class ExampleApp extends Application {
 
 ### 5. Make a link to test with
 
-In **Dashboard → Links**, make a link and set its **Android deep link path** to a place in your app, such as `products/42`.
+In **Dashboard → Links**, make a link. Under **Advanced options**, set its
+**Android deep link path** to a place in your app, such as `products/42`.
 Your app gets it as `linkResolution.deepLinkPath`. Below, `YOUR_SLUG` is this link.
 
 ## Open links
@@ -336,8 +337,9 @@ val click = Adto.getInitialLink()
 if (click != null) open(click)
 ```
 
-Open the first link from here or from `linkClicks`, not from both. The answer comes only after the app's first screen,
-so do not wait for it before you show one. When there is no link, `null` can take up to 2.5 seconds after that.
+Open the first link from here or from `linkClicks`, not from both. When a link started the app, the answer comes only
+after the first screen, so do not wait for it before you show one. When the app was started without a link, `null` comes
+at once.
 
 `handleUrl` waits for the first screen too. At most 50 links wait there, and then the oldest one is dropped.
 
@@ -442,7 +444,7 @@ Adto.trackConversion(
 
 For a refund, add `.transactionType(AdtoTransactionType.REFUND)` and pass the amount that was given back.
 
-- Events are sent every 30 seconds, or as soon as 20 wait. After a failed send they wait for the next 30 seconds.
+- Events are sent every 30 seconds, or as soon as 20 wait. After a failed send they wait for the next regular one.
   `Adto.flush()` sends them now.
 - Without a connection they wait on the phone for up to 7 days, at most 1,000 of them.
 - An event over 32 KB is dropped.
@@ -477,8 +479,8 @@ suspend fun userAnswered(isAllowed: Boolean) {
 
 ## Create links
 
-Each customer has one referral link, or one for each `campaign` that you pass. The first call makes it, and later calls
-give the same one:
+Each customer has one referral link. The first call makes it, and later calls give the same one. `campaign` counts only
+at that first call; without it the campaign is `referral`:
 
 ```kotlin
 val link = Adto.createReferralLink(user.id)
@@ -548,8 +550,10 @@ val config = if (BuildConfig.DEBUG) {
 Adto.initialize(this, config)
 ```
 
-Its links are on `t-YOUR_USERNAME.adto.app`, so add that host to the manifest of the debug build, for example
-in `src/debug/AndroidManifest.xml`.
+The test environment is a separate account. Its links are on `t-YOUR_USERNAME.adto.app`, so add that host to the
+manifest of the debug build, for example in `src/debug/AndroidManifest.xml`. Switch to **Test** at the top of the
+dashboard's sidebar and make a link there: an install with the test key never matches a link of your live account. Your
+apps are copied when you create the environment, so make later changes in both.
 
 ### Check the setup
 

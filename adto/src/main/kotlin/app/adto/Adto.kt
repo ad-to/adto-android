@@ -262,13 +262,19 @@ public object Adto {
         sdk.ask(callback, unlessNull(orNull(request)?.slug) { core, reply -> core.links.createLink(request, reply) })
     }
 
-    /** The link a customer invites others with: made at the first call, the same one at every later call. */
+    /**
+     * The link a customer invites others with: made at the first call, the same one at every later call.
+     * Each customer has one, so the campaign counts only at the first.
+     */
     @JvmStatic
     @JvmSynthetic
     public suspend fun createReferralLink(customerId: String, campaign: String? = null): AdtoLink =
         sdk.ask(unlessNull(customerId) { core, reply -> core.links.createReferralLink(customerId, campaign, reply) })
 
-    /** The link a customer invites others with: made at the first call, the same one at every later call. */
+    /**
+     * The link a customer invites others with: made at the first call, the same one at every later call.
+     * Each customer has one, so the campaign counts only at the first.
+     */
     @JvmStatic
     public fun createReferralLink(customerId: String, campaign: String?, callback: AdtoCallback<AdtoLink>) {
         sdk.ask(callback, unlessNull(customerId) { core, reply -> core.links.createReferralLink(customerId, campaign, reply) })
