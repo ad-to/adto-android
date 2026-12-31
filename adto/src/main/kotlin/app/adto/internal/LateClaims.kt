@@ -144,6 +144,8 @@ internal class LateClaims(private val core: Core) : ClaimsSlot {
         )
         val verdict = try {
             val reply = core.api.report(request, generation)?.fromAdto(request) ?: return
+            // Without the id nobody knows whether the server has the claim, so it stays open.
+            reply.body.requiredInstallId()
             reply.body.toInstall()
         } catch (e: AdtoError) {
             if (e.statusCode != 404 || isFromElsewhere(e)) {
