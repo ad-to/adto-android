@@ -528,7 +528,8 @@ Read [Device data and privacy](https://docs.adto.app/sdk/device-data-and-privacy
 ### Advertising ID
 
 The SDK does not read Google's advertising ID, and asks for no permission for it. If you want it, add a second library
-from the same repository, with the version of the SDK in the place of `VERSION`:
+from the same repository, with the version of the SDK in the place of `VERSION`. It is there from the next version on:
+`1.0.0-beta.2` does not have it.
 
 ```kotlin
 implementation("app.adto:adto-android-adid:VERSION")
@@ -565,12 +566,15 @@ Adto.initialize(this, config);
 
 - **In Play Console**, declare that your app uses an advertising ID under **App content → Advertising ID**, and name it
   in the Data safety form. An app for children must not add this library:
-  [Google does not allow it](https://support.google.com/googleplay/android-developer/answer/9893335).
+  [Google does not allow it](https://support.google.com/googleplay/android-developer/answer/9893335). If your app is for
+  children and adults, give a provider that returns null for a child or a user whose age you do not know.
 - **Leave out `DEVICE_TIER`.** Google does not allow
   [connecting the advertising ID to a persistent device ID](https://support.google.com/googleplay/android-developer/answer/9857753)
   such as `ANDROID_ID`, for advertising or for analytics, and the device tier sends `ANDROID_ID` with the same
-  registration. Without `collect` both are sent. Without the device tier AdTo can recognise fewer of the installs that
-  come without a store referrer.
+  registration. Without `collect` both are sent.
+- **What you lose without `DEVICE_TIER`:** not only `ANDROID_ID`, but also the model and the screen, so AdTo matches
+  fewer installs that have no store referrer. It also cannot count active devices, recognise a reinstall or know your
+  [test devices](https://docs.adto.app/start/fraud-rules/#test-devices).
 - **The ID goes only with the registration of the install.** Events do not carry it, and an install that is registered
   already does not get it later, also not when you add the library in an update.
 - When the user deleted the ID or limited ad tracking, AdTo gets only that, and no ID. On a phone without Google Play
