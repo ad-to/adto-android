@@ -8,7 +8,7 @@ package app.adto
  * @param limited The user deleted the id or limited ad tracking.
  */
 public class AdtoAdvertisingId @JvmOverloads constructor(id: String?, limited: Boolean = false) {
-    /** AdTo then gets this and no id. */
+    /** The user deleted the id or limited ad tracking, or the id given was empty or all zeros. AdTo then gets this and no id. */
     @get:JvmName("isLimited")
     public val limited: Boolean = limited || id != null && (id.isBlank() || id.trim() == DELETED)
 

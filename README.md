@@ -567,14 +567,16 @@ Adto.initialize(this, config);
 - **In Play Console**, declare that your app uses an advertising ID under **App content → Advertising ID**, and name it
   in the Data safety form. An app for children must not add this library:
   [Google does not allow it](https://support.google.com/googleplay/android-developer/answer/9893335). If your app is for
-  children and adults, give a provider that returns null for a child or a user whose age you do not know.
+  children and adults, give a provider that returns null for a child or a user whose age you do not know. Ask
+  the age before you turn the SDK on (`enabled(false)`, then `setEnabled(true)`): an install that is registered
+  without the ID does not get it later.
 - **Leave out `DEVICE_TIER`.** Google does not allow
   [connecting the advertising ID to a persistent device ID](https://support.google.com/googleplay/android-developer/answer/9857753)
   such as `ANDROID_ID`, for advertising or for analytics, and the device tier sends `ANDROID_ID` with the same
   registration. Without `collect` both are sent.
 - **What you lose without `DEVICE_TIER`:** not only `ANDROID_ID`, but also the model and the screen, so AdTo matches
-  fewer installs that have no store referrer. It also cannot count active devices, recognise a reinstall or know your
-  [test devices](https://docs.adto.app/start/fraud-rules/#test-devices).
+  fewer installs that have no store referrer. It also cannot count active devices, recognise a reinstall, flag an
+  emulator or know your [test devices](https://docs.adto.app/start/fraud-rules/#test-devices).
 - **The ID goes only with the registration of the install.** Events do not carry it, and an install that is registered
   already does not get it later, also not when you add the library in an update.
 - When the user deleted the ID or limited ad tracking, AdTo gets only that, and no ID. On a phone without Google Play

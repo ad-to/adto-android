@@ -12,7 +12,7 @@ and nobody edits it by hand.
 1. In a pull request, set the version in `gradle.properties`, in `Version.kt` and in the install lines of
    `README.md`. `CHANGELOG.md` starts with `## [<version>] - <date>`, the date as `2027-01-31`.
    In the first version with `adto-android-adid`, take out the sentence under "Advertising ID" in `README.md` that
-   says it comes with the next version, and this one.
+   says it comes with the next version. Then delete this step too.
 2. Try it. This publishes nothing:
    - `tool/release.py check` says what the changelog still needs.
    - Start the workflow **Release** by hand, for the branch. A pull request that changes `gradle.properties`

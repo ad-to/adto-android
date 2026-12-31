@@ -62,7 +62,7 @@ class AdvertisingIdTests {
 
     @Test
     fun `zeros and an empty text from the app's own provider are no id, but a limited one`() {
-        for (none in listOf("00000000-0000-0000-0000-000000000000", "", " \n")) {
+        for (none in listOf("00000000-0000-0000-0000-000000000000", " 00000000-0000-0000-0000-000000000000\n", "", " \n")) {
             answer = { AdtoAdvertisingId(none) }
             val h = installHarness()
             h.start(config().build())
