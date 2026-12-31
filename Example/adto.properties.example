@@ -9,6 +9,9 @@ linkHost=yourname.example.com
 # test or live: which environment the key belongs to.
 environment=test
 
+# true: the app has adto-android-adid too, and sends the advertising id in the place of the device's own.
+adId=false
+
 # As in the dashboard, under your app. These are the defaults.
 #package=app.adto.sdktest
 #scheme=adtosdktest

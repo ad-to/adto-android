@@ -29,6 +29,8 @@ dependencyResolutionManagement {
 rootProject.name = "adto-android"
 
 include(":adto")
+// The advertising id, for an app that wants it. The library above never has it.
+include(":adto-adid")
 include(":r8-check")
 // The sample app. Not published, and not part of the library's checks.
 include(":example")

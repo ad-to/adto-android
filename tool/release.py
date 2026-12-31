@@ -8,7 +8,8 @@
                                  Maven repository in the folder REPO
   tool/release.py sum FOLDER     one checksum of all files in the folder and their names
 
-`add` only ever adds: it stops when the version is there already. RELEASING.md has the whole way.
+A version is both libraries, adto-android and adto-android-adid. `add` only ever adds, both or none:
+it stops when the version is there already. RELEASING.md has the whole way.
 """
 import hashlib
 import re
@@ -19,8 +20,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-GROUP, ARTIFACT = "app.adto", "adto-android"
-MODULE = Path(*GROUP.split("."), ARTIFACT)
+GROUP, ARTIFACTS = "app.adto", ("adto-android", "adto-android-adid")
+GROUP_FOLDER = Path(*GROUP.split("."))
 CHECKSUMS = ("md5", "sha1", "sha256", "sha512")
 VERSION = re.compile(r"(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?")
 
@@ -82,7 +83,7 @@ def write_checksums(file):
         Path(f"{file}.{name}").write_text(hashlib.new(name, file.read_bytes()).hexdigest())
 
 
-def metadata(versions):
+def metadata(artifact, versions):
     """The list of versions, for Gradle and Maven. A version with a suffix is never the <release>."""
     versions = sorted(versions, key=order)
     stable = [version for version in versions if "-" not in version]
@@ -91,7 +92,7 @@ def metadata(versions):
     return f"""<?xml version="1.0" encoding="UTF-8"?>
 <metadata>
   <groupId>{GROUP}</groupId>
-  <artifactId>{ARTIFACT}</artifactId>
+  <artifactId>{artifact}</artifactId>
   <versioning>
     <latest>{versions[-1]}</latest>{release}
     <versions>
@@ -103,14 +104,14 @@ def metadata(versions):
 """
 
 
-def add(root, new, repo):
-    version = current_version(root)
-    source, module = new / MODULE / version, repo / MODULE
+def look(version, source, module):
+    """The versions published before, once it is sure that this one can be added to them."""
+    artifact = module.name
     if (module / version).exists():
-        sys.exit(f"{version} is published already. It never changes: release a new version")
+        sys.exit(f"{artifact} {version} is published already. It never changes: release a new version")
 
     # What an app gets, all of it and nothing else, and each file as Gradle wrote it.
-    files = [f"{ARTIFACT}-{version}{end}" for end in (".aar", "-sources.jar", ".pom", ".module")]
+    files = [f"{artifact}-{version}{end}" for end in (".aar", "-sources.jar", ".pom", ".module")]
     expected = {name + end for name in files for end in ("", *(f".{kind}" for kind in CHECKSUMS))}
     found = {path.name for path in source.iterdir()} if source.is_dir() else set()
     if found != expected:
@@ -126,11 +127,24 @@ def add(root, new, repo):
     there = {path.name for path in module.iterdir() if path.is_dir()} if module.exists() else set()
     if listed != there:
         sys.exit(f"{listing} and the folders beside it differ: {sorted(listed ^ there)}")
+    return there
 
-    shutil.copytree(source, module / version)
-    listing.write_text(metadata(there | {version}))
-    write_checksums(listing)
-    print(f"added {version} to {len(there)} published before")
+
+def add(root, new, repo):
+    version = current_version(root)
+    folder = new / GROUP_FOLDER
+    unexpected = {path.name for path in folder.iterdir()} - set(ARTIFACTS) if folder.is_dir() else set()
+    if unexpected:
+        sys.exit(f"{folder} has what no release has: {sorted(unexpected)}")
+    # All of them are looked at before the first one is added.
+    published = {artifact: look(version, folder / artifact / version, repo / GROUP_FOLDER / artifact) for artifact in ARTIFACTS}
+    for artifact, there in published.items():
+        module = repo / GROUP_FOLDER / artifact
+        shutil.copytree(folder / artifact / version, module / version)
+        listing = module / "maven-metadata.xml"
+        listing.write_text(metadata(artifact, there | {version}))
+        write_checksums(listing)
+        print(f"added {artifact} {version} to {len(there)} published before")
 
 
 def tree_sum(folder):

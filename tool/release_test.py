@@ -3,6 +3,7 @@
 import contextlib
 import hashlib
 import io
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -19,6 +20,7 @@ class ReleaseTest(unittest.TestCase):
         self.addCleanup(folder.cleanup)
         self.root, self.repo = Path(folder.name, "root"), Path(folder.name, "repo")
         self.module = self.repo / "app/adto/adto-android"
+        self.adid = self.repo / "app/adto/adto-android-adid"
         self.root.mkdir()
         self.repo.mkdir()
         quiet = contextlib.redirect_stdout(io.StringIO())
@@ -35,12 +37,13 @@ class ReleaseTest(unittest.TestCase):
         """What Gradle publishes for a version, in a folder of its own."""
         self.version(version)
         new = Path(tempfile.mkdtemp(dir=self.root))
-        folder = new / release.MODULE / version
-        folder.mkdir(parents=True)
-        for end in (".aar", "-sources.jar", ".pom", ".module"):
-            file = folder / f"adto-android-{version}{end}"
-            file.write_text(version + end)
-            release.write_checksums(file)
+        for artifact in ("adto-android", "adto-android-adid"):
+            folder = new / "app/adto" / artifact / version
+            folder.mkdir(parents=True)
+            for end in (".aar", "-sources.jar", ".pom", ".module"):
+                file = folder / f"{artifact}-{version}{end}"
+                file.write_text(artifact + version + end)
+                release.write_checksums(file)
         return new
 
     def add(self, version):
@@ -60,21 +63,51 @@ class ReleaseTest(unittest.TestCase):
     def test_a_second_version_leaves_the_first_alone(self):
         self.add("1.0.0-beta.1")
         first = {path: data for path, data in self.files().items() if "metadata" not in path.name}
-        self.assertEqual(20, len(first))
+        self.assertEqual(40, len(first))
         self.add("1.0.0-beta.2")
         now = self.files()
         self.assertEqual(first, {path: now[path] for path in first})
-        listing = self.module / "maven-metadata.xml"
-        self.assertRegex(listing.read_text(), r"(?s)<version>1.0.0-beta.1</version>\s*<version>1.0.0-beta.2</version>")
-        for name in release.CHECKSUMS:
-            expected = hashlib.new(name, listing.read_bytes()).hexdigest()
-            self.assertEqual(expected, Path(f"{listing}.{name}").read_text())
+        for module in (self.module, self.adid):
+            listing = module / "maven-metadata.xml"
+            self.assertIn(f"<artifactId>{module.name}</artifactId>", listing.read_text())
+            self.assertRegex(listing.read_text(), r"(?s)<version>1.0.0-beta.1</version>\s*<version>1.0.0-beta.2</version>")
+            for name in release.CHECKSUMS:
+                expected = hashlib.new(name, listing.read_bytes()).hexdigest()
+                self.assertEqual(expected, Path(f"{listing}.{name}").read_text())
+
+    def test_a_library_that_is_newer_than_the_other_gets_a_list_of_its_own(self):
+        self.add("1.0.0-beta.1")
+        shutil.rmtree(self.adid)  # as it was before there were two
+        self.add("1.0.0-beta.2")
+        self.assertIn("1.0.0-beta.1", (self.module / "maven-metadata.xml").read_text())
+        self.assertNotIn("1.0.0-beta.1", (self.adid / "maven-metadata.xml").read_text())
+
+    def test_both_libraries_are_added_or_none(self):
+        for module in (self.module, self.adid):
+            new = self.built("1.0.0")
+            shutil.rmtree(new / module.relative_to(self.repo))
+            self.fails("is not what a release has", release.add, self.root, new, self.repo)
+        # One of the two is there already.
+        for module in (self.module, self.adid):
+            self.add("1.0.0")
+            shutil.rmtree(module)
+            self.fails("published already", self.add, "1.0.0")
+            shutil.rmtree(self.repo / "app")
+        # And a file that is wrong in the second one keeps the first one out too.
+        new = self.built("1.0.0")
+        next((new / self.adid.relative_to(self.repo) / "1.0.0").glob("*.aar")).write_text("other")
+        self.fails("does not match its", release.add, self.root, new, self.repo)
+
+    def test_a_library_that_nobody_expects_is_not_published(self):
+        new = self.built("1.0.0")
+        (new / "app/adto/other/1.0.0").mkdir(parents=True)
+        self.fails("other", release.add, self.root, new, self.repo)
 
     def test_only_a_version_without_a_suffix_is_the_release(self):
-        text = release.metadata({"1.0.0-beta.10", "1.0.0-beta.2"})
+        text = release.metadata("adto-android", {"1.0.0-beta.10", "1.0.0-beta.2"})
         self.assertIn("<latest>1.0.0-beta.10</latest>", text)
         self.assertNotIn("<release>", text)
-        text = release.metadata({"1.1.0-beta.1", "1.0.0", "1.0.0-rc.1", "0.9.0"})
+        text = release.metadata("adto-android", {"1.1.0-beta.1", "1.0.0", "1.0.0-rc.1", "0.9.0"})
         self.assertIn("<latest>1.1.0-beta.1</latest>", text)
         self.assertIn("<release>1.0.0</release>", text)
 
@@ -92,10 +125,10 @@ class ReleaseTest(unittest.TestCase):
         for change in (lambda folder: next(folder.glob("*.aar.sha1")).unlink(),
                        lambda folder: (folder / "extra").touch()):
             new = self.built("1.0.0")
-            change(new / release.MODULE / "1.0.0")
+            change(new / "app/adto/adto-android" / "1.0.0")
             self.fails("is not what a release has", release.add, self.root, new, self.repo)
         new = self.built("1.0.0")
-        next((new / release.MODULE / "1.0.0").glob("*.pom")).write_text("other")
+        next((new / "app/adto/adto-android" / "1.0.0").glob("*.pom")).write_text("other")
         self.fails("does not match its", release.add, self.root, new, self.repo)
         new = self.built("1.0.0")
         self.version("1.0.1")
@@ -114,14 +147,14 @@ class ReleaseTest(unittest.TestCase):
     def test_every_checksum_is_compared(self):
         for name in release.CHECKSUMS:
             new = self.built("1.0.0")
-            next((new / release.MODULE / "1.0.0").glob(f"*.pom.{name}")).write_text("0")
+            next((new / "app/adto/adto-android" / "1.0.0").glob(f"*.pom.{name}")).write_text("0")
             self.fails("does not match its", release.add, self.root, new, self.repo)
 
     def test_the_sum_changes_with_a_file_and_with_a_name(self):
         new = self.built("1.0.0")
         before = release.tree_sum(new)
         self.assertEqual(before, release.tree_sum(self.built("1.0.0")))
-        pom = next((new / release.MODULE / "1.0.0").glob("*.pom"))
+        pom = next((new / "app/adto/adto-android" / "1.0.0").glob("*.pom"))
         pom.rename(pom.with_name("other"))
         self.assertNotEqual(before, release.tree_sum(new))
         pom.with_name("other").rename(pom)

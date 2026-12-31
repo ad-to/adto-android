@@ -3,6 +3,7 @@ package app.adto.example
 import android.app.Application
 import android.util.Log
 import app.adto.Adto
+import app.adto.AdtoCollection
 import app.adto.AdtoConfig
 import app.adto.AdtoEnvironment
 import app.adto.AdtoInstall
@@ -30,14 +31,19 @@ class SampleApp : Application() {
         Adto.addLinkClickListener { note(describe(it)) }
         Adto.addInstallListener { note(describe(it)) }
 
+        val adId = advertisingIdProvider(this)
         val config = AdtoConfig.Builder(BuildConfig.ADTO_KEY)
             .environment(AdtoEnvironment.entries.find { it.name.equals(BuildConfig.ADTO_ENVIRONMENT, ignoreCase = true) })
             // In the log, under "AdTo". A real app does this in debug builds only.
             .debugLogging(true)
+            // Google does not allow the advertising id together with a lasting id of the device, so with
+            // the one the device tier, which has the other, is left out.
+            .advertisingIdProvider(adId)
+            .collect(if (adId != null) setOf(AdtoCollection.OEM_REFERRERS, AdtoCollection.AD_ID) else null)
             // An app that asks the user first adds .enabled(false) and calls Adto.setEnabled(true) after a yes.
             .build()
         Adto.initialize(this, config)
-        note("Started")
+        note(if (adId != null) "Started, with the advertising ID" else "Started")
     }
 
     fun note(text: String) {

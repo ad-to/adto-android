@@ -11,4 +11,11 @@ public enum class AdtoCollection {
 
     /** The install referrers of the Huawei, Samsung, Xiaomi and vivo stores. Google Play's is always read. */
     OEM_REFERRERS,
+
+    /**
+     * Google's advertising id, or that the user limited it. Only with an
+     * [AdtoConfig.Builder.advertisingIdProvider]. Google forbids connecting it to
+     * a lasting id of the device such as `ANDROID_ID`, which is in [DEVICE_TIER].
+     */
+    AD_ID,
 }

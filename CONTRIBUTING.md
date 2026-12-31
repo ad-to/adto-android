@@ -16,18 +16,20 @@ CI runs these on every pull request. The two for a release run only when a file 
 them before you open one.
 
 ```bash
-./gradlew :adto:check                                 # unit tests, lint, public API, Kotlin level
+./gradlew :adto:check :adto-adid:check                # unit tests, lint, public API, Kotlin level
 
-./gradlew :adto:publishReleasePublicationToBuildFolderRepository
+./gradlew publishReleasePublicationToBuildFolderRepository
 tool/check_package.sh                                 # what an app gets: dependencies, manifest, Java level
 
 ./gradlew :r8-check:assembleRelease
-tool/check_r8.sh                                      # a release build keeps the store referrer classes
+tool/check_r8.sh                                      # a release build keeps the store referrer classes, and has the
+                                                      # advertising id only when the app added it
 
 ./gradlew :example:testDebugUnitTest :example:assembleRelease    # the sample app: its test, and it builds
+./gradlew -PadId=true :example:testDebugUnitTest :example:assembleRelease    # and with the advertising id
 
 tool/release_test.py                                  # the release script
-tool/check_install.sh adto/build/repo                 # a new app gets the library from a Maven repository, and builds
+tool/check_install.sh build/repo                      # a new app gets the libraries from a Maven repository, and builds
 
 tool/sync_shared.sh --check                           # the shared files are the originals
 ```
@@ -40,6 +42,7 @@ folder, or its path in `FLUTTER_ADTO_REPO`.
 | Folder | What it is |
 |---|---|
 | `adto` | The library, `app.adto:adto-android` |
+| `adto-adid` | The advertising id, `app.adto:adto-android-adid`. Only this one has the permission for it and Google's code that reads it |
 | `adto/src/main/kotlin/app/adto/core` | The device reads every AdTo SDK shares. **Copies: never edit them here** |
 | `adto/src/main/kotlin/app/adto/device` | The same reads with types, behind the `Device` interface, so a test can use a fake phone |
 | `adto/src/main/kotlin/app/adto` | The public API. `Adto` only passes calls on |
@@ -134,6 +137,10 @@ folder, or its path in `FLUTTER_ADTO_REPO`.
   `tool/flutter_adto.commit` and run `tool/sync_shared.sh`.
 - **Public API.** What is public says so (explicit API mode) and is listed in `adto/api/adto.api`. A
   change to it fails `apiCheck`; run `./gradlew :adto:apiDump` and commit the file with your change.
+  `adto-adid` has the same in `adto-adid/api/adto-adid.api`.
+- **No advertising id in `adto`.** Neither the permission `AD_ID` nor Google Play services may come with it, also
+  not from a dependency: an app for children may not have them. `NoAdvertisingIdTest`, `check_package.sh` and
+  `check_r8.sh` look. No log and no text of the SDK names the id.
 - **Kotlin level 2.2 and Java 11** are promises to the apps that use the SDK. Raising one is a
   breaking change.
 - **Names on the phone.** The state folder and its files keep their names forever. A changed name

@@ -16,6 +16,8 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
+import app.adto.AdtoAdvertisingId
+import app.adto.AdtoAdvertisingIdProvider
 import app.adto.core.AdtoDevice
 import app.adto.core.Pasteboard
 import java.io.File
@@ -138,6 +140,8 @@ internal class AndroidDevice(
     }
 
     override suspend fun deviceId(): String? = read(null) { AdtoDevice.deviceId(context) }
+
+    override suspend fun advertisingId(provider: AdtoAdvertisingIdProvider): AdtoAdvertisingId? = read(null) { provider.read() }
 
     override suspend fun appInfo(): AppInfo = read(AppInfo(context.packageName)) {
         val install = AdtoDevice.packageInstallInfo(context).orEmpty()

@@ -177,6 +177,6 @@ publishing {
             }
         }
     }
-    // Only a folder, to look at what would be published.
-    repositories.maven(layout.buildDirectory.dir("repo")) { name = "buildFolder" }
+    // Only a folder, to look at what would be published. One for both libraries.
+    repositories.maven(rootProject.layout.buildDirectory.dir("repo")) { name = "buildFolder" }
 }

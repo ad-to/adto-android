@@ -22,12 +22,13 @@ android {
         proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
     }
 
-    // An app adds the Samsung and Xiaomi libraries itself, so R8 must accept
-    // the SDK with and without them.
-    flavorDimensions += "storeLibraries"
+    // What an app adds itself: the Samsung and Xiaomi libraries, or the one for
+    // the advertising id. R8 must accept the SDK with and without them.
+    flavorDimensions += "added"
     productFlavors {
-        register("withStores") { dimension = "storeLibraries" }
-        register("withoutStores") { dimension = "storeLibraries" }
+        register("withStores") { dimension = "added" }
+        register("withoutStores") { dimension = "added" }
+        register("withAdId") { dimension = "added" }
     }
 }
 
@@ -35,4 +36,5 @@ dependencies {
     implementation(project(":adto"))
     "withStoresImplementation"(libs.samsung.referrer)
     "withStoresImplementation"(libs.xiaomi.referrer)
+    "withAdIdImplementation"(project(":adto-adid"))
 }

@@ -9,6 +9,8 @@ on:
   pull_request:
     paths:
       - .github/workflows/release.yml
+      - adto-adid/build.gradle.kts
+      - adto/build.gradle.kts
       - gradle.properties
       - tool/check_install.sh
       - tool/check_package.sh
@@ -67,14 +69,14 @@ jobs:
           distribution: temurin
           java-version: 17
       # No cache here: nothing from another run goes into a release.
-      - run: ./gradlew :adto:publishReleasePublicationToBuildFolderRepository --console=plain
+      - run: ./gradlew publishReleasePublicationToBuildFolderRepository --console=plain
       - run: tool/check_package.sh
       - id: sum
-        run: echo "sum=$(tool/release.py sum adto/build/repo)" >> "$GITHUB_OUTPUT"
+        run: echo "sum=$(tool/release.py sum build/repo)" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: version
-          path: adto/build/repo
+          path: build/repo
           if-no-files-found: error
 
   install:
@@ -148,10 +150,10 @@ jobs:
       - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-path: |
-            build/version/app/adto/adto-android/*/*.aar
-            build/version/app/adto/adto-android/*/*.jar
-            build/version/app/adto/adto-android/*/*.module
-            build/version/app/adto/adto-android/*/*.pom
+            build/version/app/adto/*/*/*.aar
+            build/version/app/adto/*/*/*.jar
+            build/version/app/adto/*/*/*.module
+            build/version/app/adto/*/*/*.pom
       # Never forced: if the branch has moved, this fails and nothing is published.
       - working-directory: build/maven
         run: |
