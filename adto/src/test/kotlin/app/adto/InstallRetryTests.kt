@@ -198,15 +198,18 @@ class InstallRetryTests {
 
     @Test
     fun `an answer without an id is no registration`() {
-        h.transport.answer(INSTALLS, """{"matched":false,"type":"organic"}""")
-        h.open()
-        h.advance(3_600_000)
-        assertEquals(1, h.installs.size)
-        assertEquals("other", h.savedInstall!!["last_error"])
-        assertNull(Adto.currentInstall)
-        succeed()
-        h.reopen()
-        assertEquals("tracked", h.savedInstall!!["status"])
+        for (id in listOf("", ""","install_id":""""", ""","install_id":" """")) {
+            val h = installHarness()
+            h.transport.answer(INSTALLS, """{"matched":false,"type":"organic"$id}""")
+            h.open()
+            h.advance(3_600_000)
+            assertEquals(id, 1, h.installs.size)
+            assertEquals(id, "other", h.savedInstall!!["last_error"])
+            assertNull(id, Adto.currentInstall)
+            h.transport.answer(INSTALLS, verdict)
+            h.reopen()
+            assertEquals(id, "tracked", h.savedInstall!!["status"])
+        }
     }
 
     @Test

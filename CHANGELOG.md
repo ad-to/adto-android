@@ -16,6 +16,18 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - `AdtoCollection.AD_ID`. A `collect` set without it sends no advertising ID, also with a provider. Google does not
   allow the ID together with `ANDROID_ID`, which is in `AdtoCollection.DEVICE_TIER`: leave that one out.
 
+## [1.0.0-beta.2] - 2026-12-31
+
+### Fixed
+
+- **A store referrer sent after the registration could be lost.** An answer without an install id, such as
+  that of a proxy or gateway on the way, counted as AdTo's. The referrer is now sent again at a later
+  start of the app. The limit is as before: five later starts.
+- An answer with an empty install id no longer counts as a registration. The next start of the app
+  registers the install again, and it is still counted once.
+- An answer that is not AdTo's, such as the sign-in page of a Wi-Fi network, no longer counts as the daily
+  ping. The next start sends it again.
+
 ## [1.0.0-beta.1] - 2026-12-26
 
 The first version. It was tried against the live AdTo server on an emulator and on

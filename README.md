@@ -50,7 +50,7 @@ Then add the SDK in the app's `build.gradle.kts`:
 
 ```kotlin
 dependencies {
-    implementation("app.adto:adto-android:1.0.0-beta.1")
+    implementation("app.adto:adto-android:1.0.0-beta.2")
 }
 ```
 

@@ -100,7 +100,13 @@ class PingTests {
 
     @Test
     fun `a ping that is not taken is sent at the next start, not before`() {
-        for (answer in listOf(Answer(503, "{}"), Answer(401, """{"error":{"code":"stale_timestamp"}}"""), Answer(400, "{}"))) {
+        for (answer in listOf(
+            Answer(503, "{}"),
+            Answer(401, """{"error":{"code":"stale_timestamp"}}"""),
+            Answer(400, "{}"),
+            // Of a Wi-Fi network's login page.
+            Answer(200, """{"ok":true}""", fromServer = false),
+        )) {
             val h = installHarness()
             h.transport.serverAheadMs = 7_200_000
             h.transport.answer = { if (it.path == PING) answer else Answer(200, "{}", fromServer = false) }

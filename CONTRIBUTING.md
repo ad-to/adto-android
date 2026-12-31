@@ -85,9 +85,10 @@ folder, or its path in `FLUTTER_ADTO_REPO`.
 - **The install referrer** (`LateClaims`). The registration waits for the stores, but always leaves at its
   limit: a store can be stuck for good, and events wait for the registration. `pickReferrer` says which
   store's answer the server gets. What comes later is claimed once, and while the answer is not final the
-  next five starts ask again. Such a start is counted before it asks. An answer that is not from AdTo
-  settles nothing. When the server repeats its answer to an earlier try, it did not look at the referrer
-  of this one: a final one is claimed at once, and stays open until the server has answered that.
+  next five starts ask again. Such a start is counted before it asks. An answer that is not from AdTo, or
+  that names no install, settles nothing. When the server repeats its answer to an earlier try, it did not
+  look at the referrer of this one: a final one is claimed at once, and stays open until the server has
+  answered that.
 - **Links.** `LinkEntry` reads the intents, on the main thread and in place, and posts what it found.
   `LinkPipeline` numbers each link as it arrives, before anything waits, and gives the links to the
   listeners in that order. At most 50 links wait for the first screen or the settings: then the oldest

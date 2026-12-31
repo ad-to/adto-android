@@ -6,6 +6,7 @@ import app.adto.device.Store
 import app.adto.device.StoreReferrer
 import app.adto.internal.TransportFailure
 import app.adto.testing.CLAIM
+import app.adto.testing.CLAIM_TAKEN
 import app.adto.testing.EVENTS
 import app.adto.testing.FakeTransport.Answer
 import app.adto.testing.Fixtures
@@ -417,6 +418,7 @@ class ReferrerTests {
             "before its answer" to { transport.hold(CLAIM).also { open() }.let { assertEquals(1, it.waiting) } },
             "no connection" to { transport.fail(CLAIM).also { open() } },
             "a server that is down" to { transport.answer(CLAIM, 503, "{}").also { open() } },
+            "an answer that names no install" to { transport.answer(CLAIM, """{"claim":"unchanged"}""").also { open() } },
         )
         for ((name, run) in ends) {
             val h = installHarness()
@@ -426,7 +428,7 @@ class ReferrerTests {
             assertEquals(name, listOf("tracked", "ok", false), listOf("status", "referrer_status", "referrer_claimed").map(h.savedInstall!!::get))
             h.end()
             // The next process has a server that answers.
-            h.transport.answer = { if (it.path == CLAIM) Answer(200, """{"claim":"unchanged"}""") else null }
+            h.transport.answer = { if (it.path == CLAIM) Answer(200, CLAIM_TAKEN) else null }
             h.transport.holdNoMore()
             h.start()
             h.starts.open()
@@ -565,10 +567,16 @@ class ReferrerTests {
             "too many requests" to Answer(429, "{}"),
             "a refusal" to Answer(403, "{}"),
             "a page of the Wi-Fi network" to Answer(200, """{"ok":true}""", fromServer = false),
+            // A gateway can name a request of its own.
+            "an answer that names no install" to Answer(200, """{"ok":true}"""),
+            "an answer with an empty id" to Answer(200, """{"install_id":"","claim":"unchanged"}"""),
+            "an answer with a blank id" to Answer(200, """{"install_id":" ","claim":"unchanged"}"""),
+            "an answer with an id that is no text" to Answer(200, """{"install_id":null,"claim":"unchanged"}"""),
+            "an answer without a body" to Answer(200, ""),
             "another one's 404" to Answer(404, "{}", fromServer = false),
             "a redirect" to Answer(302, ""),
         )
-        val over = listOf("an answer" to Answer(200, """{"claim":"unchanged"}"""), "an install nobody knows" to Answer(404, """{"error":{"code":"not_found"}}"""))
+        val over = listOf("an answer" to Answer(200, CLAIM_TAKEN), "an install nobody knows" to Answer(404, """{"error":{"code":"not_found"}}"""))
         for ((name, answer) in again + over) {
             val h = installHarness()
             h.registeredEarlier()
@@ -585,6 +593,48 @@ class ReferrerTests {
             }
             assertEquals(name, if (name in over.map { it.first }) 0 else 1, later)
         }
+    }
+
+    @Test
+    fun `a claim that never gets an answer with an install is sent at five later starts`() {
+        h.registeredEarlier()
+        h.stores(hasAd)
+        h.transport.answer(CLAIM, """{"ok":true}""")
+        assertEquals(5, claimsOver(7).size)
+        assertEquals(5, h.storeReads)
+        assertEquals(false, h.savedInstall!!["referrer_claimed"])
+    }
+
+    @Test
+    fun `a first referrer under a status that is not final counts as sent only when the answer names the install`() {
+        h.registeredEarlier()
+        h.stores(hasAd, installerFailed)
+        h.transport.answer(CLAIM, """{"ok":true}""")
+        assertEquals(1, claimsOver(1).size)
+        assertEquals(false, h.savedInstall!!["referrer_sent"])
+        h.transport.answer(CLAIM, CLAIM_TAKEN)
+        assertEquals(ad, claimsOver(1).single()["install_referrer"])
+        assertEquals(true, h.savedInstall!!["referrer_sent"])
+        assertEquals(emptyList<Any>(), claimsOver(2))
+    }
+
+    @Test
+    fun `an answer that names no install is not told to the app, and nothing is sent again after a no`() {
+        h.registeredEarlier()
+        h.stores(hasAd)
+        h.transport.answer(CLAIM, """{"claim":"upgraded","matched":true}""")
+        h.open()
+        assertEquals(1, h.claims.size)
+        assertNull(Adto.currentInstall)
+        h.setEnabled(false)
+        h.settle()
+        assertEquals(emptyList<Any>(), claimsOver(2))
+        h.transport.answer(CLAIM, CLAIM_TAKEN)
+        h.setEnabled(true)
+        h.settle()
+        assertEquals("the next start asks", emptyList<Any>(), h.claims)
+        assertEquals(ad, claimsOver(3).single()["install_referrer"])
+        assertEquals(true, h.savedInstall!!["referrer_claimed"])
     }
 
     @Test

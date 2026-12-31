@@ -23,7 +23,7 @@ internal class DevicePing(private val core: Core) {
                 body = { mapOf("device_id" to deviceId, "app_version" to version, "os" to "android").filterValues { it != null } },
             )
             try {
-                core.api.report(request, generation) ?: return@launch
+                core.api.report(request, generation)?.fromAdto(request) ?: return@launch
             } catch (e: AdtoError) {
                 core.parts.log.debug { "The daily ping was not taken: ${e.forLog}" }
                 return@launch
