@@ -61,6 +61,25 @@ class AdvertisingIdTests {
     }
 
     @Test
+    fun `zeros and an empty text from the app's own provider are no id, but a limited one`() {
+        for (none in listOf("00000000-0000-0000-0000-000000000000", "", " \n")) {
+            answer = { AdtoAdvertisingId(none) }
+            val h = installHarness()
+            h.start(config().build())
+            h.starts.open()
+            h.settle()
+            assertEquals("'$none'", mapOf("ad_tracking_limited" to true), adFields(h.installs.single()))
+        }
+    }
+
+    @Test
+    fun `an id is sent without the spaces around it`() {
+        answer = { AdtoAdvertisingId(" $id\n") }
+        open()
+        assertEquals(mapOf("ad_id" to id, "ad_tracking_limited" to false), adFields())
+    }
+
+    @Test
     fun `a provider without an answer adds nothing`() {
         answer = { null }
         open()

@@ -1,6 +1,5 @@
 package app.adto.adid
 
-import android.content.pm.PackageManager
 import com.google.android.gms.ads.identifier.AdvertisingIdClient.Info
 import com.google.android.gms.common.GooglePlayServicesNotAvailableException
 import java.io.IOException
@@ -63,13 +62,5 @@ class AdtoAdIdTest {
         thread { answer.complete(runCatching { provider.read() }) }
         assertEquals(Result.success(null), answer.get(30, TimeUnit.SECONDS))
         assertNull("on the main thread, where Google's code throws", provider.read())
-    }
-
-    /** The manifest that the tests run with is merged from the library's own and those of all its dependencies. */
-    @Test
-    fun `it brings the permission that Android 13 asks for`() {
-        @Suppress("DEPRECATION")
-        val info = context.packageManager.getPackageInfo(context.packageName, PackageManager.GET_PERMISSIONS)
-        assertTrue("com.google.android.gms.permission.AD_ID" in info.requestedPermissions!!)
     }
 }

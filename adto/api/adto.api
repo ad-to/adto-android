@@ -71,7 +71,7 @@ public final class app/adto/AdtoAdvertisingId {
 	public fun <init> (Ljava/lang/String;Z)V
 	public synthetic fun <init> (Ljava/lang/String;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun getId ()Ljava/lang/String;
-	public final fun getLimited ()Z
+	public final fun isLimited ()Z
 	public fun toString ()Ljava/lang/String;
 }
 

@@ -28,14 +28,10 @@ public object AdtoAdId {
             // No Google Play services, or they are too old or did not answer. Google's code throws on the main thread too.
             null
         } ?: return null
-        val id = info.id?.trim()
-        val isLimited = info.isLimitAdTrackingEnabled || id.isNullOrEmpty() || id == DELETED
-        return AdtoAdvertisingId(id, isLimited)
+        // It knows the zeros of a deleted id by itself.
+        return AdtoAdvertisingId(info.id, limited = info.isLimitAdTrackingEnabled || info.id == null)
     }
 
     /** Java can give null all the same. The core has this function too. */
     private fun <T : Any> orNull(value: T): T? = value
-
-    /** What Google gives in the place of an id that the user deleted. */
-    private const val DELETED = "00000000-0000-0000-0000-000000000000"
 }

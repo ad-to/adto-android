@@ -3,14 +3,25 @@ package app.adto
 /**
  * What an [AdtoAdvertisingIdProvider] read.
  *
- * @param id Google's advertising id. Not kept when [limited].
- * @property limited The user deleted the id or limited ad tracking. AdTo then gets this and no id.
+ * @param id Google's advertising id. An empty one, or the zeros that Google gives
+ *   for one that the user deleted, is a [limited] one.
+ * @param limited The user deleted the id or limited ad tracking.
  */
-public class AdtoAdvertisingId @JvmOverloads constructor(id: String?, public val limited: Boolean = false) {
-    public val id: String? = if (limited) null else id
+public class AdtoAdvertisingId @JvmOverloads constructor(id: String?, limited: Boolean = false) {
+    /** AdTo then gets this and no id. */
+    @get:JvmName("isLimited")
+    public val limited: Boolean = limited || id != null && (id.isBlank() || id.trim() == DELETED)
+
+    /** Null when [limited]. */
+    public val id: String? = if (this.limited) null else id?.trim()
 
     /** Leaves the id out. */
     override fun toString(): String = "AdtoAdvertisingId(limited=$limited)"
+
+    private companion object {
+        // `private` here too: a constant of a private companion is public in Java.
+        private const val DELETED = "00000000-0000-0000-0000-000000000000"
+    }
 }
 
 /**

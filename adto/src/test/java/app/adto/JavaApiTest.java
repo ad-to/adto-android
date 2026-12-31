@@ -254,9 +254,9 @@ public class JavaApiTest {
     public void anAdvertisingId() {
         AdtoAdvertisingId allowed = new AdtoAdvertisingId("an id");
         assertEquals("an id", allowed.getId());
-        assertEquals(false, allowed.getLimited());
+        assertEquals(false, allowed.isLimited());
         AdtoAdvertisingId limited = new AdtoAdvertisingId(null, true);
         assertNull(limited.getId());
-        assertTrue(limited.getLimited());
+        assertTrue(limited.isLimited());
     }
 }
