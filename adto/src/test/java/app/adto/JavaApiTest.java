@@ -80,7 +80,8 @@ public class JavaApiTest {
                         .baseUrl("https://api.adto.app")
                         .linkRootDomain("adto.app")
                         .linkDomains(Arrays.asList("go.example.com"))
-                        .collect(EnumSet.of(AdtoCollection.DEVICE_TIER))
+                        .collect(EnumSet.of(AdtoCollection.DEVICE_TIER, AdtoCollection.AD_ID))
+                        .advertisingIdProvider(() -> new AdtoAdvertisingId("an id"))
                         .persistDeviceId(true)
                         .installReferrerTimeoutMs(3000)
                         .fbAppId("123")
@@ -241,10 +242,21 @@ public class JavaApiTest {
         assertNull(config.getLinkRootDomain());
         assertEquals(1, config.getLinkDomains().size());
         assertNull(config.getCollect());
+        assertNull(config.getAdvertisingIdProvider());
         assertTrue(config.getPersistDeviceId());
         assertEquals(5000, config.getInstallReferrerTimeoutMs());
         assertNull(config.getFbAppId());
         assertNull(config.getEnvironment());
         assertEquals(false, config.getDebugLogging());
+    }
+
+    @Test
+    public void anAdvertisingId() {
+        AdtoAdvertisingId allowed = new AdtoAdvertisingId("an id");
+        assertEquals("an id", allowed.getId());
+        assertEquals(false, allowed.isLimited());
+        AdtoAdvertisingId limited = new AdtoAdvertisingId(null, true);
+        assertNull(limited.getId());
+        assertTrue(limited.isLimited());
     }
 }

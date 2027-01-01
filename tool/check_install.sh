@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Check that a new app gets the library from a Maven repository, with what the library needs, and
-# that its release build with R8 works. The app is made in a folder of its own and knows nothing of
+# Check that a new app gets the libraries from a Maven repository, with what they need, and that its
+# release build with R8 works: first with adto-android alone, then with adto-android-adid. The app is made in a folder of its own and knows nothing of
 # this clone:
 #
 #   tool/check_install.sh https://maven.adto.app     # what is published
-#   tool/check_install.sh adto/build/repo            # a folder, served on this computer
+#   tool/check_install.sh build/repo                 # a folder, served on this computer
 set -euo pipefail
 here="$(cd "$(dirname "$0")/.." && pwd)"
 url="${1:?usage: tool/check_install.sh <address or folder>}"
@@ -80,15 +80,47 @@ class NewApp : Application() {
 EOF
 
 # Its own Gradle folder: with this computer's, Gradle takes a file that it has already, and never reads ours.
-"$here/gradlew" -p "$app" --gradle-user-home "$app/gradle-home" --no-daemon --console=plain --max-workers=3 assembleDebug assembleRelease
-"$here/gradlew" -p "$app" --gradle-user-home "$app/gradle-home" --no-daemon --console=plain -q dependencies --configuration releaseRuntimeClasspath >"$app/tree"
-for module in "app.adto:adto-android:$version" com.android.installreferrer:installreferrer \
-  org.jetbrains.kotlin:kotlin-stdlib org.jetbrains.kotlinx:kotlinx-coroutines-android; do
-  grep -qF -- "$module" "$app/tree" || { echo "the app did not get $module" >&2; exit 1; }
-done
-# R8 gives classes other names, but keeps texts: one of the SDK, one of Google's referrer library.
-unzip -q "$app"/build/outputs/apk/release/*.apk 'classes*.dex' -d "$app/apk"
-for text in install_attempt_id com.google.android.finsky.externalreferrer.IGetInstallReferrerService; do
-  LC_ALL=C grep -qaF "$text" "$app"/apk/classes*.dex || { echo "$text is not in the release build" >&2; exit 1; }
-done
+gradle() { "$here/gradlew" -p "$app" --gradle-user-home "$app/gradle-home" --no-daemon --console=plain "$@"; }
+analyzer="$(command -v apkanalyzer || echo "${ANDROID_HOME:?set ANDROID_HOME}/cmdline-tools/latest/bin/apkanalyzer")"
+
+# Builds the app, and checks that it got the modules, and that its release build has the texts. R8 gives classes
+# other names, but keeps texts.
+build() {
+  gradle --max-workers=3 assembleDebug assembleRelease
+  gradle -q dependencies --configuration releaseRuntimeClasspath >"$app/tree"
+  permissions="$("$analyzer" manifest permissions "$app"/build/outputs/apk/release/*.apk)"
+  rm -rf "$app/apk"
+  unzip -q "$app"/build/outputs/apk/release/*.apk 'classes*.dex' -d "$app/apk"
+}
+has_module() { grep -qF -- "$1" "$app/tree" || { echo "the app did not get $1" >&2; exit 1; }; }
+has_text() { LC_ALL=C grep -qaF "$1" "$app"/apk/classes*.dex || { echo "$1 is not in the release build" >&2; exit 1; }; }
+
+build
+has_module "app.adto:adto-android:$version"
+has_module com.android.installreferrer:installreferrer
+has_module org.jetbrains.kotlin:kotlin-stdlib
+has_module org.jetbrains.kotlinx:kotlinx-coroutines-android
+# One of the SDK, one of Google's referrer library.
+has_text install_attempt_id
+has_text com.google.android.finsky.externalreferrer.IGetInstallReferrerService
+if grep -qF com.google.android.gms "$app/tree" || grep -qF AD_ID <<<"$permissions"; then
+  echo "the app got something of the advertising id without asking for it" >&2
+  exit 1
+fi
 echo "a new app builds with app.adto:adto-android:$version from $1"
+
+# The same app with the advertising id. The library for it brings the SDK along.
+sed -i.bak 's/app.adto:adto-android:/app.adto:adto-android-adid:/' "$app/build.gradle.kts"
+sed -i.bak 's/^import app.adto.AdtoConfig$/&\nimport app.adto.adid.AdtoAdId/; s/\.build())/.advertisingIdProvider(AdtoAdId.provider(this)).build())/' \
+  "$app/src/main/kotlin/NewApp.kt"
+rm "$app"/*.bak "$app"/src/main/kotlin/*.bak
+grep -q 'AdtoAdId.provider(this)' "$app/src/main/kotlin/NewApp.kt"
+build
+has_module "app.adto:adto-android-adid:$version"
+has_module "app.adto:adto-android:$version"
+has_module com.google.android.gms:play-services-ads-identifier
+has_text install_attempt_id
+# What Google's reader connects to.
+has_text com.google.android.gms.ads.identifier.service.START
+grep -qxF com.google.android.gms.permission.AD_ID <<<"$permissions" || { echo "the app does not ask for the advertising id" >&2; exit 1; }
+echo "and with app.adto:adto-android-adid:$version"

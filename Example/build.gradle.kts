@@ -15,6 +15,9 @@ val settings = Properties().apply {
 fun setting(name: String, default: String = ""): String =
     settings.getProperty(name)?.trim()?.ifEmpty { null } ?: default
 
+// Whether the app has the library for the advertising id: adId=true in that file, or -PadId=true.
+val hasAdId = providers.gradleProperty("adId").getOrElse(setting("adId")).toBoolean()
+
 fun quoted(text: String) = "\"" + text.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
 
 android {
@@ -38,6 +41,9 @@ android {
 
     buildFeatures.buildConfig = true
 
+    // The one place where the two builds differ. Without the library its classes are not there.
+    sourceSets.named("main") { kotlin.directories.add("src/${if (hasAdId) "withAdId" else "withoutAdId"}/kotlin") }
+
     signingConfigs.named("debug") {
         val keystore = setting("keystore")
         if (keystore.isNotEmpty()) {
@@ -60,5 +66,6 @@ android {
 
 dependencies {
     implementation(project(":adto"))
+    if (hasAdId) implementation(project(":adto-adid"))
     testImplementation(libs.junit)
 }

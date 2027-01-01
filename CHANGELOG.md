@@ -5,6 +5,17 @@ All notable changes to the AdTo Android SDK are listed here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- `app.adto:adto-android-adid`, a second library for apps that want Google's advertising ID. Give its
+  `AdtoAdId.provider(context)` to `AdtoConfig.Builder.advertisingIdProvider`, and the registration of the install
+  carries the ID, or only that the user limited it. The library brings the permission `AD_ID`, which has to be
+  declared in the Play Console, and apps for children must not add it. The SDK itself still has neither.
+- `AdtoCollection.AD_ID`. A `collect` set without it sends no advertising ID, also with a provider. Google does not
+  allow the ID together with `ANDROID_ID`, which is in `AdtoCollection.DEVICE_TIER`: leave that one out.
+
 ## [1.0.0-beta.2] - 2027-01-01
 
 ### Fixed

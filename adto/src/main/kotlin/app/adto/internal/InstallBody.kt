@@ -1,5 +1,6 @@
 package app.adto.internal
 
+import app.adto.AdtoAdvertisingId
 import app.adto.AdtoCollection
 import app.adto.core.AdtoDevice
 import app.adto.device.AppInfo
@@ -45,6 +46,8 @@ internal class InstallReads(
     val metaReferrer: MetaReferrer?,
     /** Null when the app does not let the SDK collect it. */
     val tier: DeviceTier?,
+    /** Null too when the app has no provider for it, or does not let the SDK collect it. */
+    val advertisingId: AdtoAdvertisingId?,
     val language: String?,
     val osVersion: String?,
 )
@@ -73,8 +76,11 @@ internal suspend fun readForInstall(core: Core, generation: Int): InstallReads =
     val collectsTier = config.collect.let { it == null || AdtoCollection.DEVICE_TIER in it }
     val tier = async { if (collectsTier) readTier(core, generation) else null }
 
+    val provider = config.advertisingIdProvider?.takeIf { config.collect == null || AdtoCollection.AD_ID in config.collect }
+    val advertisingId = async { provider?.let { read(READ_WAIT_MS) { device.advertisingId(it) } } }
+
     InstallReads(
-        app.await(), certificate.await(), referrer.await(), metaReferrer.await(), tier.await(),
+        app.await(), certificate.await(), referrer.await(), metaReferrer.await(), tier.await(), advertisingId.await(),
         // These two take no time. The phone is ready by now.
         language = device.language(),
         osVersion = device.osVersion(),
@@ -170,6 +176,9 @@ internal fun installBody(state: InstallState, reads: InstallReads, nowMs: Long, 
         "meta_referrer" to reads.metaReferrer?.referrer,
         "meta_referrer_ts" to reads.metaReferrer?.time,
         "meta_referrer_is_ct" to reads.metaReferrer?.isClickThrough,
+
+        "ad_id" to reads.advertisingId?.id,
+        "ad_tracking_limited" to reads.advertisingId?.limited,
 
         "install_attempt_id" to state.attemptId,
         "attempt" to state.attempt,

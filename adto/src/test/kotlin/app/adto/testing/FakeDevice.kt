@@ -1,6 +1,8 @@
 package app.adto.testing
 
 import android.app.Activity
+import app.adto.AdtoAdvertisingId
+import app.adto.AdtoAdvertisingIdProvider
 import app.adto.device.AppInfo
 import app.adto.device.Carrier
 import app.adto.device.Clipboard
@@ -118,6 +120,8 @@ internal class FakeDevice : Device {
     override suspend fun screen() = read("screen") { screenValue }
     override suspend fun displaySettings() = read("displaySettings") { displaySettingsValue }
     override suspend fun connectionType() = read("connectionType") { connectionTypeValue }
+
+    override suspend fun advertisingId(provider: AdtoAdvertisingIdProvider): AdtoAdvertisingId? = read("advertisingId") { provider.read() }
 
     override suspend fun storeReferrers(stores: Collection<Store>, timeoutMs: Long): Map<Store, StoreReferrer> {
         storesAsked += stores to timeoutMs

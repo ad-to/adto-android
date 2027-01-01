@@ -1,6 +1,8 @@
 package app.adto.device
 
 import android.app.Activity
+import app.adto.AdtoAdvertisingId
+import app.adto.AdtoAdvertisingIdProvider
 import app.adto.core.AdtoDevice
 import java.io.File
 
@@ -45,6 +47,9 @@ internal interface Device {
 
     /** `ANDROID_ID`: the same after a reinstall, different for each signing key and user. */
     suspend fun deviceId(): String?
+
+    /** What the app's own [provider] answers. Null too when it throws. */
+    suspend fun advertisingId(provider: AdtoAdvertisingIdProvider): AdtoAdvertisingId?
 
     suspend fun appInfo(): AppInfo
 

@@ -22,6 +22,8 @@ java = "11"
 
 coroutines = "1.11.0"
 installReferrer = "2.2"
+# In adto-adid only.
+adsIdentifier = "18.3.0"
 
 # Tests
 junit = "4.13.2"
@@ -35,6 +37,7 @@ samsungReferrer = "4.0.0"
 xiaomiReferrer = "1.0.0.7"
 
 [libraries]
+ads-identifier = { module = "com.google.android.gms:play-services-ads-identifier", version.ref = "adsIdentifier" }
 api-validator = { module = "org.jetbrains.kotlinx:binary-compatibility-validator", version.ref = "apiValidator" }
 asm-tree = { module = "org.ow2.asm:asm-tree", version.ref = "asm" }
 coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "coroutines" }

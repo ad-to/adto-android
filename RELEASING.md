@@ -2,14 +2,17 @@
 
 Nobody publishes a version without being asked.
 
-A tag `v<version>` publishes `app.adto:adto-android` to `https://maven.adto.app`. That address serves the
-files of the branch `maven` in this repository. Only [the release workflow](.github/workflows/release.yml)
-writes to that branch, and nobody edits it by hand.
+A tag `v<version>` publishes `app.adto:adto-android` and `app.adto:adto-android-adid` to
+`https://maven.adto.app`, always both and with the same version. That address serves the files of the branch
+`maven` in this repository. Only [the release workflow](.github/workflows/release.yml) writes to that branch,
+and nobody edits it by hand.
 
 ## Every release
 
 1. In a pull request, set the version in `gradle.properties`, in `Version.kt` and in the install lines of
    `README.md`. `CHANGELOG.md` starts with `## [<version>] - <date>`, the date as `2027-01-31`.
+   In the first version with `adto-android-adid`, take out the sentence under "Advertising ID" in `README.md` that
+   says it comes with the next version. Then delete this step too.
 2. Try it. This publishes nothing:
    - `tool/release.py check` says what the changelog still needs.
    - Start the workflow **Release** by hand, for the branch. A pull request that changes `gradle.properties`
@@ -18,7 +21,7 @@ writes to that branch, and nobody edits it by hand.
    ```bash
    git fetch && git tag v1.2.3 origin/main && git push origin v1.2.3
    ```
-4. The workflow checks the tag, runs CI, builds the library and tries it in a new app. Then its job
+4. The workflow checks the tag, runs CI, builds both libraries and tries each in a new app. Then its job
    **publish** may wait for a yes, in the environment `maven`. It adds the files to the branch, and a
    GitHub release follows.
 5. When the address has the new version, try it as an app would:
@@ -61,6 +64,7 @@ them. To check a file:
 
 ```bash
 gh attestation verify adto-android-1.2.3.aar --repo ad-to/adto-android --source-ref refs/tags/v1.2.3
+gh attestation verify adto-android-adid-1.2.3.aar --repo ad-to/adto-android --source-ref refs/tags/v1.2.3
 ```
 
 Gradle does not read these statements. An app that uses Gradle's dependency verification lists our checksums,

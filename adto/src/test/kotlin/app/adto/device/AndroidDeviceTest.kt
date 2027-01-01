@@ -31,6 +31,7 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
 import android.telephony.TelephonyManager
+import app.adto.AdtoAdvertisingId
 import app.adto.core.AdtoDevice
 import app.adto.internal.whenMainIsIdle
 import java.io.File
@@ -509,6 +510,35 @@ class AndroidDeviceTest {
         } finally {
             release.countDown()
         }
+    }
+
+    @Test
+    fun `the app's provider of the advertising id is asked like the phone, never on the main thread`() = runBlocking {
+        var thread: Thread? = null
+        val answer = device.advertisingId {
+            thread = Thread.currentThread()
+            AdtoAdvertisingId("an id")
+        }
+        assertEquals("an id", answer?.id)
+        assertNotEquals(Looper.getMainLooper().thread, thread)
+        assertTrue(thread!!.isDaemon)
+        assertNull(device.advertisingId { null })
+        assertNull(device.advertisingId { throw NoClassDefFoundError("not here") })
+        val begun = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        giveUpOn("the provider", hasBegun = { begun.count == 0L }) {
+            device.advertisingId {
+                begun.countDown()
+                while (release.count > 0) {
+                    try {
+                        release.await()
+                    } catch (_: InterruptedException) {
+                    }
+                }
+                null
+            }
+        }
+        release.countDown()
     }
 
     @Test

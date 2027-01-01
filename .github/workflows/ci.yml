@@ -41,12 +41,12 @@ jobs:
             ~/.gradle/wrapper
           key: gradle-${{ github.job }}-${{ hashFiles('**/*.gradle.kts', 'gradle/libs.versions.toml', 'gradle/wrapper/gradle-wrapper.properties') }}
           restore-keys: gradle-${{ github.job }}-
-      - run: ./gradlew :adto:check --console=plain
+      - run: ./gradlew :adto:check :adto-adid:check --console=plain
       # What an app would get: dependencies, manifest, R8 rules, Java level.
-      - run: ./gradlew :adto:publishReleasePublicationToBuildFolderRepository --console=plain
+      - run: ./gradlew publishReleasePublicationToBuildFolderRepository --console=plain
       - run: tool/check_package.sh
       # A release would take these files.
-      - run: tool/release.py add adto/build/repo "$RUNNER_TEMP/maven"
+      - run: tool/release.py add build/repo "$RUNNER_TEMP/maven"
 
   shared:
     name: Shared files match flutter_adto
@@ -91,8 +91,10 @@ jobs:
             ~/.gradle/wrapper
           key: gradle-${{ github.job }}-${{ hashFiles('**/*.gradle.kts', 'gradle/libs.versions.toml', 'gradle/wrapper/gradle-wrapper.properties') }}
           restore-keys: gradle-${{ github.job }}-
-      # With and without the Samsung and Xiaomi libraries.
+      # With and without the Samsung and Xiaomi libraries, and with the advertising id.
       - run: ./gradlew :r8-check:assembleRelease --console=plain
       - run: tool/check_r8.sh
       # The sample app's test, and that it still builds without a key.
       - run: ./gradlew :example:testDebugUnitTest :example:assembleRelease --console=plain
+      # And with the advertising id, which its own code then uses.
+      - run: ./gradlew -PadId=true :example:testDebugUnitTest :example:assembleRelease --console=plain

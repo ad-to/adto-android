@@ -26,6 +26,17 @@ From the root of the repository, with a phone connected:
 Both have the same package and signature, so one replaces the other. In Android Studio, open the root of
 the repository and run `example`.
 
+### With the advertising ID
+
+`adId=true` in `Example/adto.properties`, or `-PadId=true` on the command line, adds `adto-android-adid`. The first line
+on the screen then says `Started, with the advertising ID`:
+
+```bash
+./gradlew -PadId=true :example:installDebug
+```
+
+It goes only with the registration of a new install, so uninstall the app before.
+
 ## Try
 
 - **A link that opens the app:** `Create link`, `Copy`, paste it in a chat and tap it there. `Open` does the

@@ -1,0 +1,5 @@
+public final class app/adto/adid/AdtoAdId {
+	public static final field INSTANCE Lapp/adto/adid/AdtoAdId;
+	public static final fun provider (Landroid/content/Context;)Lapp/adto/AdtoAdvertisingIdProvider;
+}
+

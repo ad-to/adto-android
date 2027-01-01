@@ -11,6 +11,7 @@ public class AdtoConfig private constructor(builder: Builder) {
     public val linkRootDomain: String? = builder.linkRootDomain
     public val linkDomains: List<String> = builder.linkDomains
     public val collect: Set<AdtoCollection>? = builder.collect
+    public val advertisingIdProvider: AdtoAdvertisingIdProvider? = builder.advertisingIdProvider
     public val persistDeviceId: Boolean = builder.persistDeviceId
     public val installReferrerTimeoutMs: Long = builder.installReferrerTimeoutMs
     public val fbAppId: String? = builder.fbAppId
@@ -21,7 +22,8 @@ public class AdtoConfig private constructor(builder: Builder) {
     override fun toString(): String {
         val key = if (apiKey.length > SHOWN_OF_KEY) "${apiKey.take(SHOWN_OF_KEY)}..." else "***"
         return "AdtoConfig(apiKey=$key, enabled=$enabled, baseUrl=$baseUrl, linkRootDomain=$linkRootDomain, " +
-            "linkDomains=$linkDomains, collect=$collect, persistDeviceId=$persistDeviceId, " +
+            "linkDomains=$linkDomains, collect=$collect, advertisingIdProvider=${advertisingIdProvider != null}, " +
+            "persistDeviceId=$persistDeviceId, " +
             "installReferrerTimeoutMs=$installReferrerTimeoutMs, fbAppId=$fbAppId, environment=$environment, " +
             "debugLogging=$debugLogging)"
     }
@@ -37,6 +39,8 @@ public class AdtoConfig private constructor(builder: Builder) {
         internal var linkDomains = emptyList<String>()
             private set
         internal var collect: Set<AdtoCollection>? = null
+            private set
+        internal var advertisingIdProvider: AdtoAdvertisingIdProvider? = null
             private set
         internal var persistDeviceId = true
             private set
@@ -78,10 +82,19 @@ public class AdtoConfig private constructor(builder: Builder) {
 
         /**
          * Exactly what this build collects, whatever the dashboard says. Null,
-         * the default: the device tier, and the store referrers unless the
-         * dashboard turns them off.
+         * the default: the device tier, the store referrers unless the
+         * dashboard turns them off, and the advertising id if there is an
+         * [advertisingIdProvider].
          */
         public fun collect(value: Set<AdtoCollection>?): Builder = apply { collect = value?.toSet() }
+
+        /**
+         * Reads the advertising id, which goes with the registration of the
+         * install and nowhere else. Give `AdtoAdId.provider(context)` of the
+         * library `app.adto:adto-android-adid`. Null, the default: no id. A
+         * [collect] without [AdtoCollection.AD_ID] turns it off too.
+         */
+        public fun advertisingIdProvider(value: AdtoAdvertisingIdProvider?): Builder = apply { advertisingIdProvider = value }
 
         /** No effect on Android, where the device id survives a reinstall by itself. Default: true. */
         public fun persistDeviceId(value: Boolean): Builder = apply { persistDeviceId = value }

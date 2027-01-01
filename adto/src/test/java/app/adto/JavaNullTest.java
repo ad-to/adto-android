@@ -53,6 +53,7 @@ public class JavaNullTest {
                 .linkRootDomain(null)
                 .linkDomains(null)
                 .collect(null)
+                .advertisingIdProvider(null)
                 .fbAppId(null)
                 .environment(null)
                 .build();
