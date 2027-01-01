@@ -79,6 +79,13 @@ internal fun Map<String, Any?>.toLink() = AdtoLink(
     deletedAt = date("deleted_at"),
 )
 
+/**
+ * The id in the server's answer to a registration or a claim. The server always names the install, so an
+ * answer that does not is from something in between, such as a gateway, also when it names a request.
+ */
+internal fun Map<String, Any?>.requiredInstallId(): String =
+    required("install_id").ifBlank { throw AdtoError(AdtoError.Type.UNKNOWN, "The answer from AdTo names no install") }
+
 internal fun Map<String, Any?>.toInstall(): AdtoInstall {
     val matched = bool("matched") == true
     return AdtoInstall(

@@ -20,6 +20,7 @@ internal const val INSTALL_ID = "00000002-0000-4000-8000-000000000000"
 internal fun installHarness(links: (Core) -> LinkSlot = { LinkPipeline(it) }, claims: (Core) -> ClaimsSlot = { LateClaims(it) }) =
     Harness(Wiring(claims = claims, links = links)).apply {
         transport.answer(INSTALLS, Fixtures.wire("install-verdict-organic"))
+        transport.answer("$INSTALLS/*", CLAIM_TAKEN)
         transport.answer("/api/v1/sdk-config", Fixtures.wire("sdk-config"))
     }
 
@@ -44,6 +45,9 @@ internal fun Harness.reopen() {
 }
 
 internal const val CLAIM = "$INSTALLS/$INSTALL_ID/claim"
+
+/** The server's answer to a claim that changes nothing. As every verdict, it names the install. */
+internal const val CLAIM_TAKEN = """{"matched":false,"type":"organic","install_id":"$INSTALL_ID","claim":"unchanged"}"""
 
 /** The claims that were sent in this process. */
 internal val Harness.claims get() = transport.sent.filter { it.path.endsWith("/claim") }

@@ -129,7 +129,7 @@ internal class InstallRegistrar(private val core: Core) : InstallSlot {
         val reads = core.untilOptOut(generation) { readForInstall(core, generation) } ?: return End.Failed(INTERRUPTED)
         val answer = send(state, reads, generation) ?: return End.Failed(INTERRUPTED)
         // Without the id the app's events could never name the install. The same registration, sent again, gets it.
-        return End.Registered(answer.body.toInstall(), answer.body.required("install_id"), reads.referrer)
+        return End.Registered(answer.body.toInstall(), answer.body.requiredInstallId(), reads.referrer)
     }
 
     /** Null when an opt-out came first. */

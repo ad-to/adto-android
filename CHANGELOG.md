@@ -5,6 +5,18 @@ All notable changes to the AdTo Android SDK are listed here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.0-beta.2] - 2027-01-01
+
+### Fixed
+
+- **A store referrer sent after the registration could be lost.** An answer that named a request
+  but no install, such as that of a gateway on the way, counted as AdTo's. The referrer is now sent again
+  at a later start of the app. The limit is as before: five later starts.
+- An answer with an empty install id no longer counts as a registration. The next start of the app
+  registers the install again, and it is still counted once.
+- An answer in JSON that is not AdTo's, such as that of a gateway on the way, no longer counts as the daily
+  ping. The next start sends it again.
+
 ## [1.0.0-beta.1] - 2026-12-26
 
 The first version. It was tried against the live AdTo server on an emulator and on
