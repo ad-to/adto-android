@@ -3,10 +3,11 @@
   <groupId>app.adto</groupId>
   <artifactId>adto-android</artifactId>
   <versioning>
-    <latest>1.0.0-beta.1</latest>
+    <latest>1.0.0-beta.2</latest>
     <versions>
       <version>1.0.0-beta.1</version>
+      <version>1.0.0-beta.2</version>
     </versions>
-    <lastUpdated>20261226202734</lastUpdated>
+    <lastUpdated>20270101192221</lastUpdated>
   </versioning>
 </metadata>
