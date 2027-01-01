@@ -16,7 +16,7 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - `AdtoCollection.AD_ID`. A `collect` set without it sends no advertising ID, also with a provider. Google does not
   allow the ID together with `ANDROID_ID`, which is in `AdtoCollection.DEVICE_TIER`: leave that one out.
 
-## [1.0.0-beta.2] - 2026-12-31
+## [1.0.0-beta.2] - 2027-01-01
 
 ### Fixed
 
